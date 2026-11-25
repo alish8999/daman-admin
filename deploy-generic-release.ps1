@@ -131,37 +131,77 @@ $newHtml = $newHtml -replace "https://$DownloadHost/32-Daman(-Accounting)?_[\d.]
 # The "latest version" buttons also show the version number in their label.
 $newHtml = $newHtml -replace '(<span class="dl-version">)[\d.]+(</span>)', "`${1}$Version`${2}"
 
+# Every marker this script claims to maintain has to be in the file once the rewrite is done.
+# When a -replace matches nothing - a restyle renames the class, drops the <span>, or moves the
+# label - $newHtml comes back byte-identical to $html, and nothing downstream can tell that
+# apart from "the page already says $Version". Assert the end state instead of trusting the
+# patterns, so a site redesign fails this release loudly rather than silently freezing the
+# download page on whatever version it happened to be showing.
+foreach ($expected in @("<span class=`"dl-version`">$Version</span>",
+                        "https://$DownloadHost/$File64",
+                        "https://$DownloadHost/$File32")) {
+    if (-not $newHtml.Contains($expected)) {
+        throw "index.html does not contain '$expected' after the rewrite - the markers this script edits are no longer on the page in the shape it expects. Fix the page (or the patterns above) before calling $Version released."
+    }
+}
+
 if ($newHtml -eq $html) {
-    Write-Host "    Warning: no links were changed - website may already reference this exact version." -ForegroundColor Yellow
-    Write-Host ""
-    Write-Host "==> Done. Nothing to commit - website already references $Version." -ForegroundColor Green
+    Write-Host "    No link changed - this checkout already references $Version." -ForegroundColor DarkGray
 } else {
     $utf8NoBom = New-Object System.Text.UTF8Encoding $false
     [System.IO.File]::WriteAllText($WebsiteIndex, $newHtml, $utf8NoBom)
     Write-Host "    Updated: $WebsiteIndex" -ForegroundColor DarkGray
+}
 
-    Write-Host "==> Committing and pushing daman-website..." -ForegroundColor Cyan
-    $WebsiteDir = Split-Path $WebsiteIndex -Parent
-    Push-Location $WebsiteDir
-    try {
+# The public page is built from the REMOTE branch, never from this checkout, so rewriting the
+# file locally proves nothing on its own. A run whose push fails leaves a commit that exists
+# only here - and because the file then already carries the new version, every later run of
+# that same version took the "nothing changed" path above and reported success in green while
+# damansoft.com kept offering the previous build. That is exactly how 1.7.0's installer went
+# live on dl.damansoft.com while the download page stayed on 1.6.8 for two days. So reconcile
+# with the remote and verify what is actually published on EVERY run, changed or not.
+Write-Host "==> Publishing daman-website..." -ForegroundColor Cyan
+$WebsiteDir = Split-Path $WebsiteIndex -Parent
+Push-Location $WebsiteDir
+try {
+    if ($newHtml -ne $html) {
         git add -- index.html
         if ($LASTEXITCODE -ne 0) { throw "git add failed in $WebsiteDir." }
 
         git commit -m "chore: bump generic installer to $Version"
         if ($LASTEXITCODE -ne 0) { throw "git commit failed in $WebsiteDir." }
 
-        $commitSha = (git rev-parse --short HEAD).Trim()
-        Write-Host "    Committed: $commitSha" -ForegroundColor DarkGray
+        Write-Host "    Committed: $((git rev-parse --short HEAD).Trim())" -ForegroundColor DarkGray
+    }
 
+    $upstream = (git rev-parse --abbrev-ref --symbolic-full-name '@{upstream}')
+    if ($LASTEXITCODE -ne 0 -or -not $upstream) { throw "$WebsiteDir's current branch tracks no remote branch, so there is no way to tell what the public page is serving. Set an upstream and re-run." }
+    $upstream = $upstream.Trim()
+
+    git fetch origin
+    if ($LASTEXITCODE -ne 0) { throw "git fetch failed in $WebsiteDir - cannot tell what $upstream is serving." }
+
+    $pending = (git rev-list --count "$upstream..HEAD").Trim()
+    if ($pending -ne "0") {
+        Write-Host "    $pending commit(s) not on $upstream - pushing..." -ForegroundColor DarkGray
         git push
-        if ($LASTEXITCODE -ne 0) { throw "git push failed - the commit ($commitSha) exists locally in $WebsiteDir but is NOT live yet. Push it manually once you've resolved the issue: cd $WebsiteDir; git push" }
-
-        Write-Host "    Pushed $commitSha - GitHub Pages will redeploy shortly." -ForegroundColor DarkGray
-    }
-    finally {
-        Pop-Location
+        if ($LASTEXITCODE -ne 0) { throw "git push failed - $pending commit(s) exist locally in $WebsiteDir but are NOT live. Push them manually once you have resolved the issue: cd $WebsiteDir; git push" }
     }
 
-    Write-Host ""
-    Write-Host "==> Done. $Version is now committed and pushed - live once GitHub Pages redeploys." -ForegroundColor Green
+    # Blob identity, not a text search: this compares the exact index.html bytes the site is
+    # built from against the ones this run produced, with no console encoding in the way. It
+    # is the one check that tells "pushed" apart from "published".
+    $localBlob  = (git rev-parse "HEAD:index.html").Trim()
+    $remoteBlob = (git rev-parse "${upstream}:index.html").Trim()
+    if ($localBlob -ne $remoteBlob) {
+        throw "$upstream's index.html ($remoteBlob) is not the one this run produced ($localBlob) - the public download page would still offer a different version. Inspect $WebsiteDir before calling $Version released."
+    }
+
+    Write-Host "    $upstream carries $Version - GitHub Pages will redeploy shortly." -ForegroundColor DarkGray
 }
+finally {
+    Pop-Location
+}
+
+Write-Host ""
+Write-Host "==> Done. $Version is live on $DownloadHost and on the website's published branch." -ForegroundColor Green

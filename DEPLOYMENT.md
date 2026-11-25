@@ -187,6 +187,20 @@ on the public download page. If nothing changed (the website already referenced 
 version), it skips the commit instead of creating an empty one.
 A local dashboard for running it (with live streamed output) is also available — see §6.2.
 
+**Every run ends by reconciling the website checkout with its remote and verifying what is
+actually published** — `git fetch`, push anything the branch is ahead by, then compare
+`HEAD:index.html`'s blob hash against the upstream branch's. This is not belt-and-braces: the
+page is built from the *remote* branch, so a run whose `git push` fails leaves a commit that
+exists only on this PC, and the file then already carries the new version, which used to send
+every later run of that same version down the "nothing changed" path and print a green **Done**
+while `damansoft.com` kept offering the previous build. That is exactly what happened to 1.7.0
+on 2026-11-24: the installer went live on `dl.damansoft.com`, the bump commit was never pushed,
+and the download page sat on 1.6.8 (the APK link, pushed a minute earlier by
+`deploy-mobile-release.ps1`, did update — which is why the page looked half-stale). The same
+run also asserts that the markers it rewrote are present afterwards, so a future restyle that
+renames `.dl-version` or moves a download link fails the release loudly instead of silently
+freezing the page on whatever version it was showing. Both scripts carry this check.
+
 **Also uploads `latest.yml` + the 64-bit installer's `.blockmap`, and `latest-x86.yml` + the
 32-bit installer's `.blockmap`, if present** (added 2026-09-26/27 for the Windows generic-build
 auto-update feature — `daman-frontend`'s `package.json` `build.publish` is a `generic` provider
