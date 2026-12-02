@@ -87,37 +87,6 @@ public class ChangelogDeployedBackfillRunner implements ApplicationRunner {
                         .en("New Appearance settings let you change how the app looks: Classic for a plain, neutral look, or Custom to tune the colours to your own branding. The change applies across the app immediately.")
                         .ar("إعدادات المظهر الجديدة تتيح لك تغيير شكل التطبيق: النمط الكلاسيكي لمظهر بسيط ومحايد، أو النمط المخصص لضبط الألوان بما يناسب هويتك التجارية. ويُطبّق التغيير على التطبيق فوراً.")
                         .deployed(Boolean.FALSE)
-                        .build(),
-                // 2026-12-02
-                ChangelogEntry.builder().id("quick-sale-tab-with-tables")
-                        .en("The Quick Sale tab now always appears next to Tables, even when the Quick Sale setting is turned off.")
-                        .ar("تبويب البيع السريع يظهر الآن دائماً بجانب الطاولات، حتى لو كان إعداد البيع السريع غير مفعّل.")
-                        .deployed(Boolean.FALSE)
-                        .build(),
-                ChangelogEntry.builder().id("cash-deposit-date-edit")
-                        .en("You can now pick the date of a cash deposit when adding it, and change it later when editing. Future dates and dates in a closed period are not accepted.")
-                        .ar("أصبح بإمكانك اختيار تاريخ الإيداع النقدي عند إضافته، وتعديله لاحقاً عند التعديل. لا يُقبل تاريخ في المستقبل أو ضمن فترة مغلقة.")
-                        .deployed(Boolean.FALSE)
-                        .build(),
-                ChangelogEntry.builder().id("cash-book-single-owner")
-                        .en("Cash Book is simpler for a business with a single owner: the section is titled \"Cash Deposits & Withdrawals\", the partners column is hidden, and contributions show as deposits.")
-                        .ar("دفتر النقدية أصبح أبسط عندما يكون للمتجر مالك واحد: عنوان القسم أصبح \"الإيداعات والسحوبات النقدية\"، وعمود الشركاء مخفي، والمساهمات تظهر كإيداعات.")
-                        .deployed(Boolean.FALSE)
-                        .build(),
-                ChangelogEntry.builder().id("product-description-field")
-                        .en("The add/edit product screen now has a Description field you can view and edit.")
-                        .ar("شاشة إضافة/تعديل المادة فيها الآن خانة \"الوصف\" يمكنك عرضها وتعديلها.")
-                        .deployed(Boolean.FALSE)
-                        .build(),
-                ChangelogEntry.builder().id("add-sale-unpriced-products")
-                        .en("Products without a price now appear in the Add Sale list, so you can sell them right after importing. Enter the price at the till; a sale still can't be confirmed with a zero price.")
-                        .ar("المواد التي ليس لها سعر تظهر الآن في قائمة إنشاء عملية بيع، لتتمكن من بيعها مباشرة بعد الاستيراد. أدخل السعر عند البيع؛ ولا يمكن تأكيد فاتورة بسعر صفر.")
-                        .deployed(Boolean.FALSE)
-                        .build(),
-                ChangelogEntry.builder().id("dashboard-large-catalog-speed")
-                        .en("The dashboard and the sale screen load much faster for stores with a large number of products.")
-                        .ar("لوحة التحكم وشاشة البيع أصبحتا تُحمّلان بشكل أسرع بكثير للمتاجر التي لديها عدد كبير من المواد.")
-                        .deployed(Boolean.FALSE)
                         .build());
 
         // Guarded per id, not on the table being empty: this has to be able to
