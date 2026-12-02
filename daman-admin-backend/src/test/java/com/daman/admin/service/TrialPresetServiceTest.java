@@ -114,6 +114,8 @@ class TrialPresetServiceTest {
             for (com.daman.admin.catalog.FeatureCatalog.Entry e : com.daman.admin.catalog.FeatureCatalog.ENTRIES) {
                 boolean free = e.priceUsd() != null && e.priceUsd() == 0;
                 if (free || !f.containsKey(e.key())) continue;
+                // The one exception: a gym trial keeps its core feature (see TRIAL_CORE).
+                if ("gym".equals(type) && "subscriptions".equals(e.key())) continue;
                 assertThat(f.get(e.key()))
                         .as("%s trial must not include the paid %s", type, e.key())
                         .isFalse();
@@ -142,12 +144,45 @@ class TrialPresetServiceTest {
 
     @Test
     void baseCoversEveryLicenceFlagExceptQuickPickCards() {
-        // 36 flags in ClientConfigExportDto.FeaturesDto minus quickPickCards.
-        // (35 → 36 on 2026-11-15 when mobilePos, the phone till, was added.)
-        assertThat(TrialPresetService.BASE_FEATURES).hasSize(35);
+        // 37 flags in ClientConfigExportDto.FeaturesDto minus quickPickCards.
+        // (35 → 36 on 2026-11-15 when mobilePos, the phone till, was added;
+        //  36 → 37 on 2026-12-02 for subscriptions, the gym's core feature.)
+        assertThat(TrialPresetService.BASE_FEATURES).hasSize(36);
         // Named explicitly so a new flag that never reaches a trial is a failing
         // test rather than a silent gap: a trial that cannot see a feature is how
         // a shop decides it does not want it.
         assertThat(TrialPresetService.BASE_FEATURES).containsKey("mobilePos");
+    }
+
+    @Test
+    void gymTrialKeepsSubscriptionsButNoOtherPaidAddOn() {
+        Map<String, Boolean> f = presets.featuresFor("gym", false);
+        assertThat(f)
+                .containsEntry("subscriptions", true)
+                .containsEntry("shifts", false)
+                .containsEntry("userManagement", false)
+                .containsEntry("tableOrders", false);
+    }
+
+    @Test
+    void gymSwitchesOffTheShopFloorStockTools() {
+        assertThat(presets.featuresFor("gym", false))
+                .containsEntry("fractionalQuantity", false)
+                .containsEntry("itemLedger", false)
+                .containsEntry("batchStocktake", false)
+                .containsEntry("bulkPriceUpdate", false)
+                .containsEntry("scaleBarcodes", false)
+                // a gym still sells supplements and has members with debts
+                .containsEntry("suppliers", true)
+                .containsEntry("clientLedger", true)
+                .containsEntry("barcode", true);
+    }
+
+    @Test
+    void noOtherShopTypeGetsSubscriptions() {
+        for (String type : TrialPresetService.KNOWN_STORE_TYPES) {
+            if ("gym".equals(type)) continue;
+            assertThat(presets.featuresFor(type, true)).containsEntry("subscriptions", false);
+        }
     }
 }

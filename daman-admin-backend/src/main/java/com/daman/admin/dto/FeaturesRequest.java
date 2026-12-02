@@ -69,6 +69,8 @@ public class FeaturesRequest {
     private Boolean fixedAssets;
     /** Device Repair tickets — standalone repair/service ticket module. */
     private Boolean deviceRepair;
+    /** Subscriptions / memberships (gym first): plans, renewals, freezes, check-ins. */
+    private Boolean subscriptions;
     /** Google Drive backup — daily backup also uploaded to the client's own Drive. */
     private Boolean googleDriveBackup;
 }

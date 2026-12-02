@@ -143,6 +143,8 @@ public class ClientFeaturesJson {
     private boolean fixedAssets;
     /** Device Repair tickets — standalone repair/service ticket module. Default: off — opt-in per client ($20 add-on). */
     private boolean deviceRepair;
+    /** Subscriptions / memberships (gym first): plans, renewals, freezes, check-ins. Default: off — paid add-on, the core feature of the gym store type. */
+    private boolean subscriptions;
     /** Google Drive backup — daily backup also uploaded to the client's own Drive. Default: off — opt-in per client ($10 add-on). */
     private boolean googleDriveBackup;
 
