@@ -106,7 +106,7 @@ export class ClientFormComponent implements OnInit {
   billingSaving = false;
   billingError = '';
 
-  readonly storeTypeValues = ['mobile', 'grocery', 'packaging', 'nutsdairy', 'variety', 'clothing', 'pharmacy', 'hardware', 'bookstore', 'cafe', 'general', 'restaurant', 'supermarket', 'electronics', 'wholesale'];
+  readonly storeTypeValues = ['mobile', 'grocery', 'packaging', 'nutsdairy', 'variety', 'clothing', 'pharmacy', 'hardware', 'bookstore', 'cafe', 'general', 'restaurant', 'supermarket', 'electronics', 'wholesale', 'gym'];
   readonly buildTargetValues = ['win', 'winx86', 'win7', 'mac', 'linux'];
   readonly baseCurrencyValues = ['USD', 'SYP'];
   readonly paymentMethodValues = ['CASH', 'SHAM_CASH', 'BANK_TRANSFER', 'WESTERN_UNION', 'OTHER'];
@@ -252,6 +252,7 @@ export class ClientFormComponent implements OnInit {
         shareholders:         [false],
         fixedAssets:          [true],
         deviceRepair:         [false],
+        subscriptions:        [false],
         googleDriveBackup:    [false]
       })
     });
@@ -319,6 +320,7 @@ export class ClientFormComponent implements OnInit {
             shareholders:         client.features?.shareholders         ?? false,
             fixedAssets:          client.features?.fixedAssets          ?? true,
             deviceRepair:         client.features?.deviceRepair         ?? false,
+            subscriptions:        client.features?.subscriptions        ?? false,
             googleDriveBackup:    client.features?.googleDriveBackup    ?? false
           }
         });

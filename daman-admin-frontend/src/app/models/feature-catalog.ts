@@ -78,6 +78,7 @@ export const FEATURE_CATALOG: FeatureCatalogEntry[] = [
   { key: 'shareholders',    group: 'addons', icon: 'bi-person-badge', labelKey: 'featShareholders',   descKey: 'featShareholdersDesc' },
   { key: 'fixedAssets',     group: 'addons', icon: 'bi-building',  labelKey: 'featFixedAssets',    descKey: 'featFixedAssetsDesc' },
   { key: 'deviceRepair',    group: 'addons', icon: 'bi-tools', labelKey: 'featDeviceRepair',    descKey: 'featDeviceRepairDesc' },
+  { key: 'subscriptions',   group: 'addons', icon: 'bi-person-vcard', labelKey: 'featSubscriptions', descKey: 'featSubscriptionsDesc' },
   { key: 'googleDriveBackup', group: 'addons', icon: 'bi-cloud-upload', labelKey: 'featGoogleDriveBackup', descKey: 'featGoogleDriveBackupDesc' },
 
   // ── Developer / testing (not a purchasable client feature) ──────────────

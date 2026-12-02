@@ -58,7 +58,7 @@ public class TrialPresetService {
 
     /**
      * Default-enabled flags in client-form.component.ts's {@code features} FormGroup
-     * (those defaulting to {@code [true]}); all others are false. 33 flags in total.
+     * (those defaulting to {@code [true]}); all others are false. 34 flags in total.
      */
     private static final List<String> ENABLED_BY_DEFAULT = List.of(
             "multiLanguage", "barcode", "reports", "suppliers", "multiCurrency",
@@ -70,7 +70,7 @@ public class TrialPresetService {
             "seedDemoData", "shifts", "multiCurrencyPricing", "productRecipes", "manufacturing",
             "userManagement", "quotation", "accounting", "currencyExchange", "kitchenPrinter",
             "scaleBarcodes", "posTerminals", "mobilePos", "simulatePosMode", "tableOrders", "cafeMode",
-            "consignment", "shareholders", "deviceRepair", "googleDriveBackup");
+            "consignment", "shareholders", "deviceRepair", "googleDriveBackup", "subscriptions");
 
     public static final Map<String, Boolean> BASE_FEATURES = buildBase();
 
@@ -81,11 +81,29 @@ public class TrialPresetService {
             "cafe", List.of("tableOrders", "cafeMode", "productRecipes"),
             "restaurant", List.of("tableOrders", "productRecipes", "kitchenPrinter"),
             "electronics", List.of("deviceRepair"),
-            "wholesale", List.of("consignment"));
+            "wholesale", List.of("consignment"),
+            "gym", List.of("subscriptions"));
+
+    /**
+     * Flags a shop type switches OFF that the base turns on. Only the gym needs this: it sells
+     * memberships, not goods by weight or in bulk, so the shop-floor stock tools are noise there.
+     * Products, purchases and suppliers stay - a gym still sells supplements and drinks.
+     */
+    private static final Map<String, List<String>> BUILT_IN_OFF = Map.of(
+            "gym", List.of("fractionalQuantity", "itemLedger", "batchStocktake", "bulkPriceUpdate"));
+
+    /**
+     * The one paid add-on a shop type cannot be tried without, kept ON in that type's trial even
+     * though {@link #PAID_ADD_ONS} switches every other paid add-on off. A gym trial without
+     * subscriptions has nothing in it for a gym. Every other paid add-on stays off, as decided
+     * on 2026-11-17.
+     */
+    private static final Map<String, Set<String>> TRIAL_CORE = Map.of(
+            "gym", Set.of("subscriptions"));
 
     /**
      * Every key here must exist in the admin frontend's {@code storeTypeValues} (the frontend list is a
-     * superset: 15 values vs 6 here), not the reverse. NOTE: {@code List.copyOf(Map.of(..).keySet())} has
+     * superset: 16 values vs 7 here), not the reverse. NOTE: {@code List.copyOf(Map.of(..).keySet())} has
      * JVM-dependent order; harmless today as only {@code .contains()} is used, but if a future picker
      * endpoint serves this list, sort it first.
      */
@@ -100,8 +118,12 @@ public class TrialPresetService {
         if (override != null) {
             out.putAll(override);
         } else {
-            for (String flag : BUILT_IN.getOrDefault(storeType == null ? "" : storeType, List.of())) {
+            String type = storeType == null ? "" : storeType;
+            for (String flag : BUILT_IN.getOrDefault(type, List.of())) {
                 out.put(flag, true);
+            }
+            for (String flag : BUILT_IN_OFF.getOrDefault(type, List.of())) {
+                out.put(flag, false);
             }
         }
         if (!hasTables) {
@@ -109,7 +131,10 @@ public class TrialPresetService {
         }
         out.remove(QUICK_PICK_CARDS);
         // Last, so it covers the built-in presets AND an override: neither can sell.
-        PAID_ADD_ONS.forEach(flag -> out.computeIfPresent(flag, (k, v) -> false));
+        Set<String> core = TRIAL_CORE.getOrDefault(storeType == null ? "" : storeType, Set.of());
+        PAID_ADD_ONS.stream()
+                .filter(flag -> !core.contains(flag))
+                .forEach(flag -> out.computeIfPresent(flag, (k, v) -> false));
         return Collections.unmodifiableMap(out);
     }
 
