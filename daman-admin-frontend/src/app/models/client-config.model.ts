@@ -139,6 +139,7 @@ export interface ClientFeatures {
   fixedAssets?: boolean;
   /** Device Repair tickets — standalone repair/service ticket module ($20 add-on). */
   deviceRepair?: boolean;
+  subscriptions?: boolean;
   googleDriveBackup?: boolean;
 }
 
