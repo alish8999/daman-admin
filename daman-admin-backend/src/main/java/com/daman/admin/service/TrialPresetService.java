@@ -82,7 +82,11 @@ public class TrialPresetService {
             "restaurant", List.of("tableOrders", "productRecipes", "kitchenPrinter"),
             "electronics", List.of("deviceRepair"),
             "wholesale", List.of("consignment"),
-            "gym", List.of("subscriptions"));
+            "gym", List.of("subscriptions"),
+            // Ceramic & sanitary ware: tiles are sold by the square metre (18.5 m²), so
+            // fractional quantities are the core of it. Already on in the base; named
+            // here so a later change to the base cannot silently take it away.
+            "ceramic", List.of("fractionalQuantity"));
 
     /**
      * Flags a shop type switches OFF that the base turns on. Only the gym needs this: it sells
@@ -103,7 +107,7 @@ public class TrialPresetService {
 
     /**
      * Every key here must exist in the admin frontend's {@code storeTypeValues} (the frontend list is a
-     * superset: 16 values vs 7 here), not the reverse. NOTE: {@code List.copyOf(Map.of(..).keySet())} has
+     * superset: 17 values vs 8 here), not the reverse. NOTE: {@code List.copyOf(Map.of(..).keySet())} has
      * JVM-dependent order; harmless today as only {@code .contains()} is used, but if a future picker
      * endpoint serves this list, sort it first.
      */
