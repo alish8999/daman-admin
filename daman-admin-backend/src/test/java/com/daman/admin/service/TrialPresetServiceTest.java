@@ -185,4 +185,15 @@ class TrialPresetServiceTest {
             assertThat(presets.featuresFor(type, true)).containsEntry("subscriptions", false);
         }
     }
+
+    @Test
+    void ceramicIsAKnownTypeAndKeepsFractionalQuantities() {
+        assertThat(TrialPresetService.KNOWN_STORE_TYPES).contains("ceramic");
+        assertThat(presets.featuresFor("ceramic", false))
+                .containsEntry("fractionalQuantity", true)
+                .containsEntry("subscriptions", false)
+                .containsEntry("tableOrders", false)
+                .containsEntry("suppliers", true)
+                .containsEntry("clientLedger", true);
+    }
 }
