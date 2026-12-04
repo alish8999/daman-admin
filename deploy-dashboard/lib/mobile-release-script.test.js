@@ -50,3 +50,23 @@ test("apksigner's own warnings cannot abort the deploy", () => {
   assert.match(SCRIPT.slice(call), /\$ErrorActionPreference = \$/,
     'ErrorActionPreference is never restored after the apksigner call');
 });
+
+/**
+ * latest-android.json tells every phone in every shop that a new version is out.
+ * Published before the APK is live, it sends them to a 404; published on a
+ * -SkipWebsite run, it offers a tester's build to everyone.
+ */
+test('the phone update feed goes up only after the APK is verified live', () => {
+  const feedUpload = SCRIPT.indexOf('object put "$Bucket/$FeedName"');
+  const apkVerified = SCRIPT.indexOf('Verifying it is live at');
+  assert.ok(feedUpload > 0, 'the feed upload moved - this check is reading the wrong script');
+  assert.ok(apkVerified > 0 && apkVerified < feedUpload,
+    'latest-android.json is uploaded before the APK is confirmed live');
+});
+
+test('a -SkipWebsite run leaves the phone update feed alone', () => {
+  const skip = SCRIPT.indexOf('if ($SkipWebsite)');
+  const feedUpload = SCRIPT.indexOf('object put "$Bucket/$FeedName"');
+  assert.ok(skip > 0 && skip < feedUpload,
+    'the feed is published even when the release is not meant to be announced');
+});

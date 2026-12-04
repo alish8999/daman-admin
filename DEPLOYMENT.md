@@ -227,6 +227,16 @@ Missing any of these four metadata files only logs a warning and skips it — ev
 already-built version, and anything built before this feature existed, has none of them, and
 that's fine: those installs just don't get an update-check notification, nothing breaks.
 
+**The Android app has its own update feed: `latest-android.json`** (added 2026-12-04).
+`deploy-mobile-release.ps1 -Version X` uploads `Daman_X_generic.apk`, verifies it is live, then
+writes and uploads `latest-android.json` to the bucket root (`version`, `url`, `file`, `size`,
+`sha256`, `releaseDate`, `changelogText`, served `no-cache`). The phone till reads it on start,
+every 6 hours and from its "check for updates" button, and offers the download when the version
+there is newer than its own. The notes come from `Daman_X_generic.apk.notes.json`, which the
+admin's Android build writes next to the APK (`BuildService.writeAndroidUpdateNotes()`); an APK
+built before that change goes up with no notes, which is fine. A `-SkipWebsite` run leaves the
+feed alone, so a tester build is never offered to every shop.
+
 Manual equivalent, if needed:
 ```powershell
 npx wrangler r2 object put daman-installers/<filename>.exe --file "<local path>" --remote
