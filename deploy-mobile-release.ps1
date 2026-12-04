@@ -18,18 +18,26 @@
     so this script runs apksigner and refuses anything it will not vouch for. The
     cost of being wrong is a dead download link that looks like a broken app.
 
-    There is no latest.yml / .blockmap equivalent here. The phone app has no
-    auto-updater - a new version is the same link, sent again - which is why
-    /api/pos/handshake reports minAppVersion instead. See
-    Docs/superpowers/runbooks/android-build.md.
+    It also publishes latest-android.json at the bucket root - the phone till's
+    counterpart to latest.yml. The app reads it on start, every few hours and from
+    its "check for updates" button, and when the version there is newer it offers
+    the download (the APK link below, opened in the phone's browser). The release
+    notes in it come from <apk>.notes.json, which the admin build writes next to
+    the APK; without that file the feed still goes up, just with no notes.
+
+    The feed is written LAST among the R2 uploads and only after the APK itself is
+    verified live, so no phone is ever told about a file that is not there yet. A
+    -SkipWebsite run does not touch it either: a build for one tester must not be
+    offered to every shop.
 
 .PARAMETER Version
     The version string exactly as it appears in the built filename, e.g. "1.5.1"
     (matches Daman_1.5.1_generic.apk).
 
 .PARAMETER SkipWebsite
-    Upload and verify, but leave index.html alone and push nothing. For putting a
-    build somewhere a tester can reach without announcing it to every visitor.
+    Upload and verify, but leave index.html and latest-android.json alone and push
+    nothing. For putting a build somewhere a tester can reach without announcing it
+    to every visitor or offering it to every phone.
 
 .EXAMPLE
     .\deploy-mobile-release.ps1 -Version 1.5.1
@@ -52,11 +60,16 @@ $DownloadHost = "dl.damansoft.com"
 $ApkName = "Daman_${Version}_generic.apk"
 $ApkPath = Join-Path $BuildDir $ApkName
 
+# The phone's update feed. A fixed name at the bucket root, overwritten by every
+# release, so the app finds it at one URL forever - see the .DESCRIPTION above.
+$FeedName  = "latest-android.json"
+$NotesPath = "$ApkPath.notes.json"
+
 if (-not (Test-Path $ApkPath)) {
     throw "Not found: $ApkPath - build the Android app first (admin dashboard: Build -> Android (.apk))."
 }
 
-Write-Host "==> [1/5] Verifying the APK is signed..." -ForegroundColor Cyan
+Write-Host "==> [1/6] Verifying the APK is signed..." -ForegroundColor Cyan
 
 # apksigner ships with the build-tools, whose directory is versioned. Take the
 # highest version present rather than pinning one, so an SDK update does not
@@ -121,11 +134,11 @@ Write-Host "    Signed OK." -ForegroundColor DarkGray
     Write-Host "    $($_.Line.Trim())" -ForegroundColor DarkGray
 }
 
-Write-Host "==> [2/5] Uploading $ApkName to R2..." -ForegroundColor Cyan
+Write-Host "==> [2/6] Uploading $ApkName to R2..." -ForegroundColor Cyan
 npx wrangler r2 object put "$Bucket/$ApkName" --file "$ApkPath" --remote
 if ($LASTEXITCODE -ne 0) { throw "Upload failed for $ApkName." }
 
-Write-Host "==> [3/5] Verifying it is live at https://$DownloadHost ..." -ForegroundColor Cyan
+Write-Host "==> [3/6] Verifying it is live at https://$DownloadHost ..." -ForegroundColor Cyan
 $localSize = (Get-Item $ApkPath).Length
 $url  = "https://$DownloadHost/$ApkName"
 $resp = Invoke-WebRequest -Uri $url -Method Head -TimeoutSec 60 -UseBasicParsing
@@ -136,11 +149,51 @@ Write-Host "    OK: $url ($remoteSize bytes)" -ForegroundColor DarkGray
 
 if ($SkipWebsite) {
     Write-Host ""
-    Write-Host "==> Done. $ApkName is live at $url. Website left untouched (-SkipWebsite)." -ForegroundColor Green
+    Write-Host "==> Done. $ApkName is live at $url. Website and update feed left untouched (-SkipWebsite)." -ForegroundColor Green
     return
 }
 
-Write-Host "==> [4/5] Updating daman-website/index.html Android links..." -ForegroundColor Cyan
+Write-Host "==> [4/6] Publishing the phone update feed ($FeedName)..." -ForegroundColor Cyan
+$notes = $null
+if (Test-Path $NotesPath) {
+    $notes = Get-Content -Raw -Encoding UTF8 $NotesPath | ConvertFrom-Json
+    # A notes file left over from another build of this name would describe the wrong
+    # release; better no notes than someone else's.
+    if ($notes.version -and $notes.version -ne $Version) {
+        Write-Host "    $NotesPath is for $($notes.version), not $Version - publishing without notes." -ForegroundColor Yellow
+        $notes = $null
+    }
+} else {
+    Write-Host "    No $([System.IO.Path]::GetFileName($NotesPath)) - publishing without notes (rebuild from the admin to include them)." -ForegroundColor Yellow
+}
+
+# The phone checks the download against these two before it trusts it.
+$sha256 = (Get-FileHash -Algorithm SHA256 -Path $ApkPath).Hash.ToLowerInvariant()
+$feed = [ordered]@{
+    version       = $Version
+    url           = $url
+    file          = $ApkName
+    size          = $localSize
+    sha256        = $sha256
+    releaseDate   = if ($notes -and $notes.releaseDate) { [string]$notes.releaseDate } else { (Get-Date -Format "yyyy-MM-dd") }
+    changelogText = if ($notes -and $notes.changelogText) { [string]$notes.changelogText } else { "" }
+}
+$feedPath = Join-Path $env:TEMP $FeedName
+# Raw UTF-8, no BOM: the notes are Arabic, and JSON.parse in the app rejects a BOM.
+$utf8NoBomFeed = New-Object System.Text.UTF8Encoding $false
+[System.IO.File]::WriteAllText($feedPath, ($feed | ConvertTo-Json -Depth 3), $utf8NoBomFeed)
+
+# no-cache so a phone asking a minute after the release is not handed the previous
+# feed by Cloudflare's edge.
+npx wrangler r2 object put "$Bucket/$FeedName" --file "$feedPath" --content-type "application/json; charset=utf-8" --cache-control "no-cache" --remote
+if ($LASTEXITCODE -ne 0) { throw "Upload failed for $FeedName. The APK is live, but phones will not be told about it until this succeeds - re-run the script." }
+
+$feedUrl  = "https://$DownloadHost/${FeedName}?v=$Version"
+$liveFeed = Invoke-RestMethod -Uri $feedUrl -TimeoutSec 30 -UseBasicParsing
+if ($liveFeed.version -ne $Version) { throw "$feedUrl reports version '$($liveFeed.version)', expected $Version - the feed did not update." }
+Write-Host "    OK: https://$DownloadHost/$FeedName now offers $Version" -ForegroundColor DarkGray
+
+Write-Host "==> [5/6] Updating daman-website/index.html Android links..." -ForegroundColor Cyan
 # Read/write raw UTF-8 without a BOM - index.html has Arabic text, and
 # Set-Content's "UTF8" in Windows PowerShell 5.1 always adds one, which shows up
 # as a byte-level diff even when nothing else changed.
@@ -177,7 +230,7 @@ if ($newHtml -eq $html) {
 # reported success in green while damansoft.com kept serving the previous build. (That is how
 # the 1.7.0 Windows installer went live on dl.damansoft.com while the page stayed on 1.6.8.)
 # So reconcile with the remote and verify what is actually published on EVERY run.
-Write-Host "==> [5/5] Publishing daman-website..." -ForegroundColor Cyan
+Write-Host "==> [6/6] Publishing daman-website..." -ForegroundColor Cyan
 $WebsiteDir = Split-Path $WebsiteIndex -Parent
 Push-Location $WebsiteDir
 try {

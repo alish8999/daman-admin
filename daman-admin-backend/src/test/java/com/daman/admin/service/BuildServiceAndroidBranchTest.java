@@ -210,4 +210,40 @@ class BuildServiceAndroidBranchTest {
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("generic");
     }
+
+    // -- update notes beside the APK -----------------------------------------
+    // The phone's update feed (latest-android.json) takes its notes from this file.
+
+    private void writeNotes(Path frontendRoot, Path apk) throws Exception {
+        invokePrivate("writeAndroidUpdateNotes",
+                new Class<?>[]{Path.class, Path.class, BuildStatusDto.class},
+                frontendRoot, apk, newStatus());
+    }
+
+    @Test
+    void copiesTheBundledReleaseNotesNextToTheApk() throws Exception {
+        Path frontendRoot = tempDir.resolve("fe");
+        Files.createDirectories(frontendRoot.resolve("src/assets"));
+        String json = "{\"version\":\"1.7.3\",\"releaseDate\":\"2026-12-04\",\"changelogText\":\"[EN]\\n- x\\n\\n[AR]\\n- \u0633\"}";
+        Files.writeString(frontendRoot.resolve("src/assets/release-notes.json"), json, StandardCharsets.UTF_8);
+        Path out = Files.createDirectories(tempDir.resolve("clients-build/generic"));
+        Path apk = Files.writeString(out.resolve("Daman_1.7.3_generic.apk"), "apk");
+
+        writeNotes(frontendRoot, apk);
+
+        assertThat(Files.readString(out.resolve("Daman_1.7.3_generic.apk.notes.json"), StandardCharsets.UTF_8))
+                .isEqualTo(json);
+    }
+
+    @Test
+    void removesAStaleNotesFileWhenTheBuildHasNone() throws Exception {
+        Path frontendRoot = Files.createDirectories(tempDir.resolve("fe"));
+        Path out = Files.createDirectories(tempDir.resolve("clients-build/generic"));
+        Path apk = Files.writeString(out.resolve("Daman_1.7.3_generic.apk"), "apk");
+        Path stale = Files.writeString(out.resolve("Daman_1.7.3_generic.apk.notes.json"), "{}");
+
+        writeNotes(frontendRoot, apk);
+
+        assertThat(stale).doesNotExist();
+    }
 }

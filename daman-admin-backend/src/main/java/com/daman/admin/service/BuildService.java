@@ -285,6 +285,7 @@ public class BuildService {
                         rawApk, clientCode, exportDto.getAppName(), versionNumber, workspace, platform, status);
                 status.setArtifactPath(finalApk);
                 status.setArtifactName(Path.of(finalApk).getFileName().toString());
+                writeAndroidUpdateNotes(frontendRoot, Path.of(finalApk), status);
 
                 status.setStatus("SUCCESS");
                 status.setFinishedAt(LocalDateTime.now());
@@ -577,6 +578,38 @@ public class BuildService {
                 addLog(status, "Warning: stale release-notes.json could not be removed either — "
                         + "this build may show the previous version's notes");
             }
+        }
+    }
+
+    /**
+     * Leaves this APK's release notes next to it, as {@code <apk name>.notes.json}, for
+     * deploy-mobile-release.ps1 to fold into {@code latest-android.json} - the feed the
+     * phone till reads to tell the shop a newer version is out, and what is in it.
+     *
+     * A copy of the {@code release-notes.json} this same build just stamped into the
+     * bundle, rather than a second read of the version row: that file is already the one
+     * place the notes are resolved, and the phone parses the same three keys from both.
+     *
+     * Named after the APK, not a fixed name like changelog.txt, because clients-build/
+     * generic/ is shared with the Windows builds and a later build of a different version
+     * would overwrite a fixed name - the feed would then describe the wrong release.
+     *
+     * Never fails the build. Without the file the feed simply carries no notes, and the
+     * phone still offers the update.
+     */
+    private void writeAndroidUpdateNotes(Path frontendRoot, Path apk, BuildStatusDto status) {
+        Path src = frontendRoot.resolve("src/assets/release-notes.json");
+        Path dest = apk.resolveSibling(apk.getFileName() + ".notes.json");
+        try {
+            if (!Files.exists(src)) {
+                Files.deleteIfExists(dest);
+                addLog(status, "No release-notes.json to copy - the update feed will carry no notes");
+                return;
+            }
+            Files.copy(src, dest, StandardCopyOption.REPLACE_EXISTING);
+            addLog(status, "Update notes saved to: " + dest);
+        } catch (Exception e) {
+            addLog(status, "Warning: could not write " + dest.getFileName() + " - " + e.getMessage());
         }
     }
 
