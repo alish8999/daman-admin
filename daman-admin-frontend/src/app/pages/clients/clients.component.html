@@ -239,6 +239,12 @@
                       <small class="text-muted" style="font-size:0.68rem" [title]="healthTitle(hb)">
                         {{ healthLabel(hb) }}
                       </small>
+                      @if (usageLabel(hb)) {
+                        <small class="text-muted" style="font-size:0.68rem">{{ usageLabel(hb) }}</small>
+                      }
+                      @if (deviceLabel(hb)) {
+                        <small class="text-muted" style="font-size:0.68rem" [title]="deviceTitle(hb)">{{ deviceLabel(hb) }}</small>
+                      }
                     } @else {
                       <small class="text-muted" style="font-size:0.68rem">
                         {{ 'versionNeverReportedShort' | t }}

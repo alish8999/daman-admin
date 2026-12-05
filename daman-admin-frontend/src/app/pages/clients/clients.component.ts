@@ -493,6 +493,29 @@ export class ClientsComponent implements OnInit, OnDestroy {
     return parts.join(' · ');
   }
 
+  /** Products · categories · sales in the last 7 days. Empty for clients too old to report them. */
+  usageLabel(hb: LatestHeartbeat): string {
+    const t = (k: string) => this.translationService.instant(k);
+    const parts: string[] = [];
+    if (hb.productCount != null) parts.push(`${hb.productCount} ${t('hbProducts')}`);
+    if (hb.categoryCount != null) parts.push(`${hb.categoryCount} ${t('hbCategories')}`);
+    if (hb.salesLast7Days != null) parts.push(`${hb.salesLast7Days} ${t('hbSales7d')}`);
+    return parts.join(' · ');
+  }
+
+  /** OS and RAM of the machine running the backend, or "Hosted" for a store on our server. */
+  deviceLabel(hb: LatestHeartbeat): string {
+    const parts: string[] = [];
+    if (hb.deviceType === 'hosted') parts.push(this.translationService.instant('hbHosted'));
+    else if (hb.osName) parts.push(hb.osName);
+    if (hb.ramMb != null && hb.ramMb > 0) parts.push(Math.round(hb.ramMb / 1024) + ' GB RAM');
+    return parts.join(' · ');
+  }
+
+  deviceTitle(hb: LatestHeartbeat): string {
+    return [hb.osName, hb.osVersion].filter(Boolean).join(' ');
+  }
+
   healthTitle(hb: LatestHeartbeat): string {
     return 'Locked base currency · seconds from launch to ready · database file size';
   }

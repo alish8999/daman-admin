@@ -2,8 +2,10 @@ package com.daman.admin.controller;
 
 import com.daman.admin.entity.ClientHeartbeat;
 import com.daman.admin.entity.License;
+import com.daman.admin.repository.ClientConfigRepository;
 import com.daman.admin.repository.ClientHeartbeatRepository;
 import com.daman.admin.repository.LicenseRepository;
+import com.daman.admin.service.TrialPresetService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -17,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Receives the daily "I am running" report from an installed client.
@@ -49,7 +52,7 @@ public class ClientHeartbeatController {
      * How close together two reports from one installation may be before the second is
      * dropped.
      *
-     * <p>The client sends on boot and then daily, but a till that is switched off and on
+     * <p>The client sends on boot and then every few hours, but a till that is switched off and on
      * repeatedly — or a shop that restarts the app to clear a problem — would otherwise write a
      * row per restart, and the history would stop meaning "one report a day". Twelve hours
      * rather than twenty-four so a genuine once-a-day schedule is never silently skipped
@@ -59,6 +62,7 @@ public class ClientHeartbeatController {
 
     private final ClientHeartbeatRepository heartbeatRepository;
     private final LicenseRepository licenseRepository;
+    private final ClientConfigRepository clientConfigRepository;
 
     /**
      * Last-seen for every client that has ever reported, for the portal's Clients list.
@@ -84,7 +88,15 @@ public class ClientHeartbeatController {
                         (LocalDate) r[4],
                         (String) r[5],
                         (Integer) r[6],
-                        (Integer) r[7]))
+                        (Integer) r[7],
+                        (String) r[8],
+                        (String) r[9],
+                        (String) r[10],
+                        (String) r[11],
+                        (Long) r[12],
+                        (Long) r[13],
+                        (Long) r[14],
+                        (Long) r[15]))
                 .toList();
     }
 
@@ -103,7 +115,16 @@ public class ClientHeartbeatController {
             LocalDate lastBackupOn,
             String baseCurrency,
             Integer bootSeconds,
-            Integer dbSizeMb) {}
+            Integer dbSizeMb,
+            String storeType,
+            /** "desktop" or "hosted". */
+            String deviceType,
+            String osName,
+            String osVersion,
+            Long ramMb,
+            Long productCount,
+            Long categoryCount,
+            Long salesLast7Days) {}
 
     @PostMapping("/api/public/client-heartbeat")
     public ResponseEntity<Void> receive(@RequestBody HeartbeatRequest body) {
@@ -142,10 +163,22 @@ public class ClientHeartbeatController {
                         || body.getLicenseKey().equals(l.getPreviousLicenseKey()));
         if (!keyMatches) return;
 
+        syncStoreType(body);
+
         LocalDateTime now = LocalDateTime.now();
         if (heartbeatRepository.existsByClientCodeAndMachineIdAndReceivedAtAfter(
                 body.getClientCode(), body.getMachineId(), now.minusHours(MIN_HOURS_BETWEEN))
                 && !versionChanged(body)) {
+            // Inside the window: no new row, but the newest row is refreshed, so "last seen" and
+            // the counts are current. Before this, a report inside the window was dropped whole
+            // and the portal could be up to 12 hours behind a till that was reporting fine.
+            heartbeatRepository
+                    .findFirstByClientCodeAndMachineIdOrderByReceivedAtDesc(body.getClientCode(), body.getMachineId())
+                    .ifPresent(latest -> {
+                        latest.setLastReportAt(now);
+                        applySnapshot(latest, body);
+                        heartbeatRepository.save(latest);
+                    });
             return;
         }
 
@@ -156,6 +189,13 @@ public class ClientHeartbeatController {
         // Server time, never the client's: a till with a wrong clock must not be able to place
         // a heartbeat in the future or bury one in the past.
         row.setReceivedAt(now);
+        row.setLastReportAt(now);
+        applySnapshot(row, body);
+        heartbeatRepository.save(row);
+    }
+
+    /** Everything the report says about the shop's current state (not identity, not timing). */
+    private static void applySnapshot(ClientHeartbeat row, HeartbeatRequest body) {
         row.setLastSaleOn(body.getLastSaleOn());
         row.setTotalSales(nonNegativeLong(body.getTotalSales()));
         row.setActiveUserCount(nonNegative(body.getActiveUserCount()));
@@ -163,7 +203,37 @@ public class ClientHeartbeatController {
         row.setBaseCurrency(trimToLength(body.getBaseCurrency(), 8));
         row.setBootSeconds(nonNegative(body.getBootSeconds()));
         row.setDbSizeMb(nonNegative(body.getDbSizeMb()));
-        heartbeatRepository.save(row);
+        row.setStoreType(trimToLength(body.getStoreType(), 40));
+        row.setDeviceType(trimToLength(body.getDeviceType(), 20));
+        row.setOsName(trimToLength(body.getOsName(), 60));
+        row.setOsVersion(trimToLength(body.getOsVersion(), 60));
+        row.setOsArch(trimToLength(body.getOsArch(), 20));
+        row.setCpuCores(nonNegative(body.getCpuCores()));
+        row.setRamMb(nonNegativeLong(body.getRamMb()));
+        row.setProductCount(nonNegativeLong(body.getProductCount()));
+        row.setCategoryCount(nonNegativeLong(body.getCategoryCount()));
+        row.setSalesLast7Days(nonNegativeLong(body.getSalesLast7Days()));
+    }
+
+    /**
+     * The shop type the installation actually runs as wins over the portal's stored value.
+     *
+     * <p>Owner's rule (2026-12-05): if a till reports a different shop type than the client's
+     * config here, the config is corrected to match. Only a KNOWN type is ever written, and only
+     * after the licence check above, so a malformed or forged report cannot put junk into a
+     * client's config.
+     */
+    private void syncStoreType(HeartbeatRequest body) {
+        String reported = body.getStoreType() == null ? null
+                : body.getStoreType().trim().toLowerCase(Locale.ROOT);
+        if (isBlank(reported) || !TrialPresetService.KNOWN_STORE_TYPES.contains(reported)) return;
+        clientConfigRepository.findByClientCode(body.getClientCode()).ifPresent(config -> {
+            if (reported.equals(config.getStoreType())) return;
+            log.info("Client {} reports shop type '{}' — updating stored '{}'",
+                    body.getClientCode(), reported, config.getStoreType());
+            config.setStoreType(reported);
+            clientConfigRepository.save(config);
+        });
     }
 
     /**
@@ -229,5 +299,16 @@ public class ClientHeartbeatController {
         private String baseCurrency;
         private Integer bootSeconds;
         private Integer dbSizeMb;
+        private String storeType;
+        /** "desktop" or "hosted". */
+        private String deviceType;
+        private String osName;
+        private String osVersion;
+        private String osArch;
+        private Integer cpuCores;
+        private Long ramMb;
+        private Long productCount;
+        private Long categoryCount;
+        private Long salesLast7Days;
     }
 }

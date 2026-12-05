@@ -126,4 +126,28 @@ public class ClientHeartbeat {
 
     /** Size of the client's database file in whole MB — predicts who will feel performance work first. */
     private Integer dbSizeMb;
+
+    /**
+     * Server time of the NEWEST report folded into this row. A report inside the controller's
+     * min-interval window no longer writes a row of its own; it refreshes this one instead, so
+     * "last seen" and the counts below stay current while the history keeps about two rows a day.
+     * Null on rows from before this column existed — read as {@link #receivedAt}.
+     */
+    private LocalDateTime lastReportAt;
+
+    /** Shop type the install runs as (licence profile), e.g. "grocery", "gym". */
+    private String storeType;
+    /** "desktop" (the shop's own PC) or "hosted" (a store on our server). */
+    private String deviceType;
+    private String osName;
+    private String osVersion;
+    private String osArch;
+    private Integer cpuCores;
+    private Long ramMb;
+    /** Products in the catalogue (not deleted, not system items). */
+    private Long productCount;
+    /** Categories the shop created (excluding the automatic "uncategorised" one). */
+    private Long categoryCount;
+    /** Sales rung up today and in the six days before it, by the till's system clock. */
+    private Long salesLast7Days;
 }
