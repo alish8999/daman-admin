@@ -38,8 +38,10 @@ public interface ClientHeartbeatRepository extends JpaRepository<ClientHeartbeat
      * the detail view, because their whole value is being scannable DOWN the column — "which shops
      * have no backup" is a question about the fleet, not about one client.
      */
-    @Query("SELECT h.clientCode, h.receivedAt, h.lastSaleOn, h.appVersion, "
-         + "h.lastBackupOn, h.baseCurrency, h.bootSeconds, h.dbSizeMb FROM ClientHeartbeat h "
+    @Query("SELECT h.clientCode, COALESCE(h.lastReportAt, h.receivedAt), h.lastSaleOn, h.appVersion, "
+         + "h.lastBackupOn, h.baseCurrency, h.bootSeconds, h.dbSizeMb, "
+         + "h.storeType, h.deviceType, h.osName, h.osVersion, h.ramMb, "
+         + "h.productCount, h.categoryCount, h.salesLast7Days FROM ClientHeartbeat h "
          + "WHERE h.receivedAt = ("
          + "    SELECT MAX(h2.receivedAt) FROM ClientHeartbeat h2 WHERE h2.clientCode = h.clientCode"
          + ")")

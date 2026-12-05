@@ -137,6 +137,10 @@ export class TranslationService {
       versionBehind: '{{n}} version(s) behind the newest known.',
       versionNeverReported: 'This client has never reported a version. Most likely it has not taken an update that does.',
       versionNeverReportedShort: 'never reported',
+      hbProducts: 'products',
+      hbCategories: 'categories',
+      hbSales7d: 'sales in 7 days',
+      hbHosted: 'Hosted',
       // ── Announcements ────────────────────────────────────────────────────
       // ── AI drafting ──────────────────────────────────────────────────────
       aiWriteTitle: 'Write it with AI',
@@ -695,6 +699,10 @@ export class TranslationService {
       versionBehind: 'متأخّر {{n}} نسخة عن أعلى نسخة معروفة.',
       versionNeverReported: 'هذا العميل لم يُرسل نسخته قط. الأرجح أنه لم يأخذ تحديثاً يفعل ذلك.',
       versionNeverReportedShort: 'لم يُرسل تقريراً',
+      hbProducts: 'مادة',
+      hbCategories: 'تصنيف',
+      hbSales7d: 'مبيعة بآخر 7 أيام',
+      hbHosted: 'مستضاف',
       // ── الإعلانات ────────────────────────────────────────────────────────
       // ── الكتابة بالذكاء الاصطناعي ────────────────────────────────────────
       aiWriteTitle: 'اكتبه بالذكاء الاصطناعي',

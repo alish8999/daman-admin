@@ -22,6 +22,17 @@ export interface LatestHeartbeat {
   /** Seconds from launch to the backend being ready, as that machine measured it. */
   bootSeconds: number | null;
   dbSizeMb: number | null;
+  /** Shop type the install runs as, e.g. "cafe". Null from clients too old to report it. */
+  storeType: string | null;
+  /** "desktop" (the shop's own PC) or "hosted" (a store on our server). */
+  deviceType: string | null;
+  osName: string | null;
+  osVersion: string | null;
+  ramMb: number | null;
+  productCount: number | null;
+  categoryCount: number | null;
+  /** Sales rung up today and in the six days before it. */
+  salesLast7Days: number | null;
 }
 
 /** One stored report, for the client detail view. */

@@ -2,6 +2,8 @@ package com.daman.admin.controller;
 
 import com.daman.admin.entity.ClientHeartbeat;
 import com.daman.admin.entity.License;
+import com.daman.admin.entity.ClientConfig;
+import com.daman.admin.repository.ClientConfigRepository;
 import com.daman.admin.repository.ClientHeartbeatRepository;
 import com.daman.admin.repository.LicenseRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -41,6 +43,7 @@ class ClientHeartbeatControllerTest {
 
     @Mock private ClientHeartbeatRepository heartbeatRepository;
     @Mock private LicenseRepository licenseRepository;
+    @Mock private ClientConfigRepository clientConfigRepository;
     @InjectMocks private ClientHeartbeatController controller;
 
     private License active;
@@ -164,9 +167,13 @@ class ClientHeartbeatControllerTest {
         assertThat(saved.getValue().getAppVersion()).isEqualTo("1.3.5");
     }
 
-    /** Restarting the till repeatedly reports the SAME version, and must stay dropped. */
+    /**
+     * Restarting the till repeatedly reports the SAME version, and must not add a row. Since
+     * 2026-12-05 it refreshes the newest row in place (see insideWindowRefreshesNewestRow), so
+     * the assertion is "no NEW row", not "nothing saved".
+     */
     @Test
-    @DisplayName("inside the window, an UNCHANGED app version is still dropped")
+    @DisplayName("inside the window, an UNCHANGED app version adds no new row")
     void sameVersionInsideWindowIsStillDropped() {
         licenceLookupReturns(List.of(active));
         when(heartbeatRepository.existsByClientCodeAndMachineIdAndReceivedAtAfter(
@@ -178,12 +185,14 @@ class ClientHeartbeatControllerTest {
 
         controller.receive(request(KEY));
 
-        verify(heartbeatRepository, never()).save(any());
+        ArgumentCaptor<ClientHeartbeat> saved = ArgumentCaptor.forClass(ClientHeartbeat.class);
+        verify(heartbeatRepository).save(saved.capture());
+        assertThat(saved.getValue()).isSameAs(previous);
     }
 
     /** A client that cannot report a version must not be able to write a row per restart. */
     @Test
-    @DisplayName("inside the window, a blank app version is dropped rather than treated as a change")
+    @DisplayName("inside the window, a blank app version adds no new row rather than counting as a change")
     void blankVersionInsideWindowIsDropped() {
         licenceLookupReturns(List.of(active));
         when(heartbeatRepository.existsByClientCodeAndMachineIdAndReceivedAtAfter(
@@ -193,11 +202,8 @@ class ClientHeartbeatControllerTest {
 
         controller.receive(r);
 
+        // No newest row stubbed, so nothing to refresh, and no new row either.
         verify(heartbeatRepository, never()).save(any());
-        // Not even looked up: a blank version is rejected before the previous row is read, so a
-        // client that cannot report its version costs no query either.
-        verify(heartbeatRepository, never())
-                .findFirstByClientCodeAndMachineIdOrderByReceivedAtDesc(anyString(), anyString());
     }
 
     @Test
@@ -261,5 +267,98 @@ class ClientHeartbeatControllerTest {
         // A heartbeat is the least important thing this server does; it must never return a 500
         // a client might retry, nor take the portal down with it.
         assertThat(controller.receive(request(KEY)).getStatusCode().value()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("inside the window, the newest row is refreshed instead of a new row being written")
+    void insideWindowRefreshesNewestRow() {
+        licenceLookupReturns(List.of(active));
+        when(heartbeatRepository.existsByClientCodeAndMachineIdAndReceivedAtAfter(
+                anyString(), anyString(), any())).thenReturn(true);
+        ClientHeartbeat newest = new ClientHeartbeat();
+        newest.setClientCode(CODE);
+        newest.setMachineId(MACHINE);
+        newest.setAppVersion("1.3.5");
+        newest.setReceivedAt(LocalDateTime.now().minusHours(3));
+        newest.setTotalSales(400L);
+        when(heartbeatRepository.findFirstByClientCodeAndMachineIdOrderByReceivedAtDesc(CODE, MACHINE))
+                .thenReturn(Optional.of(newest));
+
+        ClientHeartbeatController.HeartbeatRequest r = request(KEY);
+        r.setProductCount(120L);
+        r.setSalesLast7Days(35L);
+        controller.receive(r);
+
+        ArgumentCaptor<ClientHeartbeat> saved = ArgumentCaptor.forClass(ClientHeartbeat.class);
+        verify(heartbeatRepository).save(saved.capture());
+        assertThat(saved.getValue()).isSameAs(newest);
+        assertThat(newest.getLastReportAt()).isAfter(newest.getReceivedAt());
+        assertThat(newest.getTotalSales()).isEqualTo(412L);
+        assertThat(newest.getProductCount()).isEqualTo(120L);
+        assertThat(newest.getSalesLast7Days()).isEqualTo(35L);
+    }
+
+    @Test
+    @DisplayName("the new usage and device fields are stored")
+    void usageAndDeviceFieldsAreStored() {
+        licenceLookupReturns(List.of(active));
+        ClientHeartbeatController.HeartbeatRequest r = request(KEY);
+        r.setStoreType("cafe");
+        r.setDeviceType("desktop");
+        r.setOsName("Windows 10");
+        r.setOsVersion("10.0");
+        r.setOsArch("amd64");
+        r.setCpuCores(4);
+        r.setRamMb(8192L);
+        r.setProductCount(250L);
+        r.setCategoryCount(12L);
+        r.setSalesLast7Days(-3L);
+        controller.receive(r);
+
+        ArgumentCaptor<ClientHeartbeat> saved = ArgumentCaptor.forClass(ClientHeartbeat.class);
+        verify(heartbeatRepository).save(saved.capture());
+        ClientHeartbeat row = saved.getValue();
+        assertThat(row.getStoreType()).isEqualTo("cafe");
+        assertThat(row.getDeviceType()).isEqualTo("desktop");
+        assertThat(row.getOsName()).isEqualTo("Windows 10");
+        assertThat(row.getRamMb()).isEqualTo(8192L);
+        assertThat(row.getCpuCores()).isEqualTo(4);
+        assertThat(row.getProductCount()).isEqualTo(250L);
+        assertThat(row.getCategoryCount()).isEqualTo(12L);
+        assertThat(row.getSalesLast7Days()).isZero();
+        assertThat(row.getLastReportAt()).isEqualTo(row.getReceivedAt());
+    }
+
+    @Test
+    @DisplayName("a reported shop type that differs from the portal's updates the client's config")
+    void differentShopTypeUpdatesConfig() {
+        licenceLookupReturns(List.of(active));
+        ClientConfig config = new ClientConfig();
+        config.setClientCode(CODE);
+        config.setStoreType("general");
+        when(clientConfigRepository.findByClientCode(CODE)).thenReturn(Optional.of(config));
+
+        ClientHeartbeatController.HeartbeatRequest r = request(KEY);
+        r.setStoreType("Cafe");
+        controller.receive(r);
+
+        assertThat(config.getStoreType()).isEqualTo("cafe");
+        verify(clientConfigRepository).save(config);
+    }
+
+    @Test
+    @DisplayName("an unknown shop type, or one from an unverified licence, never touches the config")
+    void unknownOrUnverifiedShopTypeIsIgnored() {
+        licenceLookupReturns(List.of(active));
+        ClientHeartbeatController.HeartbeatRequest r = request(KEY);
+        r.setStoreType("not-a-type");
+        controller.receive(r);
+
+        ClientHeartbeatController.HeartbeatRequest forged = request("some-other-key");
+        forged.setStoreType("cafe");
+        controller.receive(forged);
+
+        verify(clientConfigRepository, never()).findByClientCode(anyString());
+        verify(clientConfigRepository, never()).save(any());
     }
 }
