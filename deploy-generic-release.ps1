@@ -47,6 +47,45 @@ $WebsiteIndex = "D:\Daman\src\daman-website\index.html"
 $Bucket       = "daman-installers"
 $DownloadHost = "dl.damansoft.com"
 
+# Cloudflare caches the installers for up to 4h, so re-uploading under the same name left
+# the old copy at the edge - and the verify step below read that stale copy. Purge every
+# URL this run uploaded, then verify with a cache-busting query so the check hits the origin.
+function Invoke-CloudflarePurge {
+    param([Parameter(Mandatory)][string[]]$Urls)
+    $zone  = $env:DAMAN_CF_ZONE_ID
+    $token = $env:DAMAN_CF_API_TOKEN
+    if (-not $zone -or -not $token) {
+        Write-Warning "Cloudflare cache NOT purged: set DAMAN_CF_ZONE_ID and DAMAN_CF_API_TOKEN (token needs Zone > Cache Purge). Clients may get a stale installer for up to 4h."
+        return
+    }
+    $endpoint = "https://api.cloudflare.com/client/v4/zones/$zone/purge_cache"
+    $headers  = @{ Authorization = "Bearer $token" }
+    $purged = 0
+    for ($i = 0; $i -lt $Urls.Count; $i += 30) {
+        $batch = $Urls[$i..([Math]::Min($i + 29, $Urls.Count - 1))]
+        $body  = @{ files = @($batch) } | ConvertTo-Json
+        try {
+            $resp = Invoke-RestMethod -Uri $endpoint -Method Post -Headers $headers -ContentType "application/json" -Body $body -TimeoutSec 30
+            if ($resp.success -eq $true) {
+                $purged += @($batch).Count
+            } else {
+                Write-Warning "Cloudflare purge failed: $(($resp.errors | ForEach-Object { "[$($_.code)] $($_.message)" }) -join '; ')"
+            }
+        } catch {
+            Write-Warning "Cloudflare purge request failed: $($_.Exception.Message)"
+        }
+    }
+    if ($purged -gt 0) { Write-Host "    Purged $purged URLs from Cloudflare cache" -ForegroundColor DarkGray }
+}
+
+# Fetch the URL past Cloudflare's cache: a unique query string plus Cache-Control: no-cache.
+function Get-UncachedHead {
+    param([Parameter(Mandatory)][string]$Url, [int]$TimeoutSec = 30)
+    $sep = if ($Url.Contains('?')) { '&' } else { '?' }
+    $busted = "$Url${sep}nocache=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())"
+    Invoke-WebRequest -Uri $busted -Method Head -Headers @{ 'Cache-Control' = 'no-cache' } -TimeoutSec $TimeoutSec -UseBasicParsing
+}
+
 # Named Daman-Accounting_ between 2026-11-17 and 1.6.0; back to Daman_ from
 # 1.6.1 on, matching BuildService.relocateArtifact(). The REPLACE patterns below
 # deliberately match BOTH spellings: the live page still points at a
@@ -110,9 +149,10 @@ $checks = @(
     @{ Name = $File64; LocalSize = $localSize64 },
     @{ Name = $File32; LocalSize = $localSize32 }
 ) + $uploadedMetadata
+Invoke-CloudflarePurge -Urls @($checks | ForEach-Object { "https://$DownloadHost/$($_.Name)" })
 foreach ($check in $checks) {
     $url = "https://$DownloadHost/$($check.Name)"
-    $resp = Invoke-WebRequest -Uri $url -Method Head -TimeoutSec 30 -UseBasicParsing
+    $resp = Get-UncachedHead -Url $url -TimeoutSec 30
     $remoteSize = [int64]$resp.Headers["Content-Length"]
     if ($resp.StatusCode -ne 200) { throw "$url returned HTTP $($resp.StatusCode)" }
     if ($remoteSize -ne $check.LocalSize) { throw "$url size mismatch: local=$($check.LocalSize) remote=$remoteSize - upload may be incomplete." }

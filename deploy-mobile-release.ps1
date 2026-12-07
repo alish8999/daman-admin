@@ -57,6 +57,45 @@ $WebsiteIndex = "D:\Daman\src\daman-website\index.html"
 $Bucket       = "daman-installers"
 $DownloadHost = "dl.damansoft.com"
 
+# Cloudflare caches the APK for up to 4h, so re-uploading under the same name left the
+# old copy at the edge - and the verify step below read that stale copy. Purge every URL
+# this run uploaded, then verify with a cache-busting query so the check hits the origin.
+function Invoke-CloudflarePurge {
+    param([Parameter(Mandatory)][string[]]$Urls)
+    $zone  = $env:DAMAN_CF_ZONE_ID
+    $token = $env:DAMAN_CF_API_TOKEN
+    if (-not $zone -or -not $token) {
+        Write-Warning "Cloudflare cache NOT purged: set DAMAN_CF_ZONE_ID and DAMAN_CF_API_TOKEN (token needs Zone > Cache Purge). Clients may get a stale installer for up to 4h."
+        return
+    }
+    $endpoint = "https://api.cloudflare.com/client/v4/zones/$zone/purge_cache"
+    $headers  = @{ Authorization = "Bearer $token" }
+    $purged = 0
+    for ($i = 0; $i -lt $Urls.Count; $i += 30) {
+        $batch = $Urls[$i..([Math]::Min($i + 29, $Urls.Count - 1))]
+        $body  = @{ files = @($batch) } | ConvertTo-Json
+        try {
+            $resp = Invoke-RestMethod -Uri $endpoint -Method Post -Headers $headers -ContentType "application/json" -Body $body -TimeoutSec 30
+            if ($resp.success -eq $true) {
+                $purged += @($batch).Count
+            } else {
+                Write-Warning "Cloudflare purge failed: $(($resp.errors | ForEach-Object { "[$($_.code)] $($_.message)" }) -join '; ')"
+            }
+        } catch {
+            Write-Warning "Cloudflare purge request failed: $($_.Exception.Message)"
+        }
+    }
+    if ($purged -gt 0) { Write-Host "    Purged $purged URLs from Cloudflare cache" -ForegroundColor DarkGray }
+}
+
+# Append a unique query string so a fetch goes past Cloudflare's cache to the origin.
+function Get-CacheBustedUrl {
+    param([Parameter(Mandatory)][string]$Url)
+    $sep = if ($Url.Contains('?')) { '&' } else { '?' }
+    "$Url${sep}nocache=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())"
+}
+$NoCacheHeaders = @{ 'Cache-Control' = 'no-cache' }
+
 $ApkName = "Daman_${Version}_generic.apk"
 $ApkPath = Join-Path $BuildDir $ApkName
 
@@ -141,7 +180,8 @@ if ($LASTEXITCODE -ne 0) { throw "Upload failed for $ApkName." }
 Write-Host "==> [3/6] Verifying it is live at https://$DownloadHost ..." -ForegroundColor Cyan
 $localSize = (Get-Item $ApkPath).Length
 $url  = "https://$DownloadHost/$ApkName"
-$resp = Invoke-WebRequest -Uri $url -Method Head -TimeoutSec 60 -UseBasicParsing
+Invoke-CloudflarePurge -Urls @($url)
+$resp = Invoke-WebRequest -Uri (Get-CacheBustedUrl $url) -Method Head -Headers $NoCacheHeaders -TimeoutSec 60 -UseBasicParsing
 $remoteSize = [int64]$resp.Headers["Content-Length"]
 if ($resp.StatusCode -ne 200) { throw "$url returned HTTP $($resp.StatusCode)" }
 if ($remoteSize -ne $localSize) { throw "$url size mismatch: local=$localSize remote=$remoteSize - upload may be incomplete." }
@@ -188,8 +228,9 @@ $utf8NoBomFeed = New-Object System.Text.UTF8Encoding $false
 npx wrangler r2 object put "$Bucket/$FeedName" --file "$feedPath" --content-type "application/json; charset=utf-8" --cache-control "no-cache" --remote
 if ($LASTEXITCODE -ne 0) { throw "Upload failed for $FeedName. The APK is live, but phones will not be told about it until this succeeds - re-run the script." }
 
+Invoke-CloudflarePurge -Urls @("https://$DownloadHost/$FeedName")
 $feedUrl  = "https://$DownloadHost/${FeedName}?v=$Version"
-$liveFeed = Invoke-RestMethod -Uri $feedUrl -TimeoutSec 30 -UseBasicParsing
+$liveFeed = Invoke-RestMethod -Uri (Get-CacheBustedUrl $feedUrl) -Headers $NoCacheHeaders -TimeoutSec 30 -UseBasicParsing
 if ($liveFeed.version -ne $Version) { throw "$feedUrl reports version '$($liveFeed.version)', expected $Version - the feed did not update." }
 Write-Host "    OK: https://$DownloadHost/$FeedName now offers $Version" -ForegroundColor DarkGray
 
