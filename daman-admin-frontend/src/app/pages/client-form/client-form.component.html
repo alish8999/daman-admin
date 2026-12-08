@@ -264,7 +264,7 @@
               <code class="d-block bg-light text-dark p-2 rounded border mb-2" dir="ltr"
                     style="word-break:break-all;font-size:.8rem;">{{ generatedResult.licenseKey }}</code>
               <button type="button" class="btn btn-sm btn-outline-success me-1" (click)="copyKey(generatedResult!.licenseKey)">
-                {{ licenseCopied ? ('copied' | t) : ('copyKey' | t) }}
+                <i class="bi me-1" [class.bi-check2]="licenseCopied" [class.bi-clipboard]="!licenseCopied"></i>{{ licenseCopied ? ('copied' | t) : ('copyKey' | t) }}
               </button>
               <button type="button" class="btn btn-sm btn-outline-secondary"
                       (click)="downloadDat(clientCode!, generatedResult!.licenseKey)">
@@ -596,21 +596,41 @@
         <div class="modal-header">
           <h5 class="modal-title"><i class="bi bi-arrow-repeat text-warning me-2"></i>{{ 'renewLicense' | t }}</h5>
         </div>
-        <div class="modal-body">
-          <p class="text-muted small mb-2">{{ 'machineId' | t }}: <code>{{ truncate(licenseRenewTarget.license.machineId) }}</code></p>
-          <label class="form-label mt-2">{{ 'newExpiryDate' | t }} <span class="text-muted">({{ 'optional' | t }})</span></label>
-          <input type="date" class="form-control" [(ngModel)]="licenseRenewTarget.expiresAt">
-          @if (licenseRenewError) {
-            <div class="alert alert-danger mt-3 mb-0 py-2">{{ licenseRenewError }}</div>
-          }
-        </div>
-        <div class="modal-footer">
-          <button class="btn btn-outline-secondary" (click)="cancelRenew()">{{ 'cancel' | t }}</button>
-          <button class="btn btn-warning" [disabled]="licenseRenewing" (click)="confirmRenew()">
-            @if (licenseRenewing) { <span class="spinner-border spinner-border-sm me-1"></span> }
-            {{ 'renew' | t }}
-          </button>
-        </div>
+        @if (renewedKey) {
+          <div class="modal-body">
+            <div class="alert alert-success mb-0">
+              <div class="fw-semibold mb-1">{{ 'licenceRenewedReady' | t }}</div>
+              <code class="d-block bg-light text-dark p-2 rounded border mb-2" dir="ltr"
+                    style="word-break:break-all;font-size:.8rem;">{{ renewedKey }}</code>
+              <button type="button" class="btn btn-sm btn-outline-success me-1" (click)="copyKey(renewedKey!)">
+                <i class="bi me-1" [class.bi-check2]="licenseCopied" [class.bi-clipboard]="!licenseCopied"></i>{{ licenseCopied ? ('copied' | t) : ('copyKey' | t) }}
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-secondary"
+                      (click)="downloadDat(clientCode!, renewedKey!)">
+                <i class="bi bi-download me-1"></i>{{ 'downloadDat' | t }}
+              </button>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-primary" (click)="cancelRenew()">{{ 'close' | t }}</button>
+          </div>
+        } @else {
+          <div class="modal-body">
+            <p class="text-muted small mb-2">{{ 'machineId' | t }}: <code>{{ truncate(licenseRenewTarget.license.machineId) }}</code></p>
+            <label class="form-label mt-2">{{ 'newExpiryDate' | t }} <span class="text-muted">({{ 'optional' | t }})</span></label>
+            <input type="date" class="form-control" [(ngModel)]="licenseRenewTarget.expiresAt">
+            @if (licenseRenewError) {
+              <div class="alert alert-danger mt-3 mb-0 py-2">{{ licenseRenewError }}</div>
+            }
+          </div>
+          <div class="modal-footer">
+            <button class="btn btn-outline-secondary" (click)="cancelRenew()">{{ 'cancel' | t }}</button>
+            <button class="btn btn-warning" [disabled]="licenseRenewing" (click)="confirmRenew()">
+              @if (licenseRenewing) { <span class="spinner-border spinner-border-sm me-1"></span> }
+              {{ 'renew' | t }}
+            </button>
+          </div>
+        }
       </div>
     </div>
   </div>
