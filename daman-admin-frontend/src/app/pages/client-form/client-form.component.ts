@@ -86,6 +86,9 @@ export class ClientFormComponent implements OnInit {
   licenseRenewTarget: { license: License; expiresAt: string } | null = null;
   licenseRenewing = false;
   licenseRenewError = '';
+  /** The key a renewal just minted. Shown in the modal so it can be copied or downloaded right
+   *  away, instead of the modal closing and the admin having to dig the new key out of the drawer. */
+  renewedKey: string | null = null;
 
   /** Drives the default mode of the header "Run as this client" control. */
   get hasActiveV2License(): boolean {
@@ -608,10 +611,13 @@ export class ClientFormComponent implements OnInit {
   openRenewModal(license: License): void {
     this.licenseRenewTarget = { license, expiresAt: '' };
     this.licenseRenewError = '';
+    this.renewedKey = null;
+    this.licenseCopied = false;
   }
 
   cancelRenew(): void {
     this.licenseRenewTarget = null;
+    this.renewedKey = null;
   }
 
   confirmRenew(): void {
@@ -619,10 +625,15 @@ export class ClientFormComponent implements OnInit {
     this.licenseRenewing = true;
     const { license, expiresAt } = this.licenseRenewTarget;
     this.licenseService.renewById(license.id, expiresAt || undefined).subscribe({
-      next: () => {
+      next: (res) => {
         this.licenseRenewing = false;
-        this.licenseRenewTarget = null;
         this.loadClientLicenses();
+        // Keep the modal open on the new key (copy / download); without one, close as before.
+        if (res?.licenseKey) {
+          this.renewedKey = res.licenseKey;
+        } else {
+          this.licenseRenewTarget = null;
+        }
         // The drawer holds a COPY of the licence, so leaving it open after a revoke or a renew
         // would show the old status and expiry until the user closed it by hand — and its
         // actions would act on a row that no longer looks like that. Close it; the refreshed

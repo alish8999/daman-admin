@@ -53,6 +53,20 @@ export class LicenceDrawerComponent {
   constructor(private licenseService: LicenseService,
               public translationService: TranslationService) {}
 
+  /** Brief "Copied!" on the button after a copy. */
+  keyCopied = false;
+
+  /** Copy the CURRENT key (patch() merges a re-minted one back in), for pasting into the
+   *  shop's Settings → Licence instead of sending a .dat file. */
+  copyKey(): void {
+    const key = this.licence.licenseKey;
+    if (!key) return;
+    navigator.clipboard.writeText(key).then(() => {
+      this.keyCopied = true;
+      setTimeout(() => this.keyCopied = false, 2000);
+    });
+  }
+
   get kind(): LicenceKind { return licenceKind(this.licence, this.sharedMachines); }
   get live(): boolean { return isLicenceLive(this.licence); }
 

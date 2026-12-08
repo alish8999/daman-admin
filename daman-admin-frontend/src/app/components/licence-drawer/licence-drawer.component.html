@@ -99,6 +99,10 @@
         {{ 'renew' | t }}
       </button>
     }
+    <button type="button" class="btn btn-sm btn-outline-secondary" (click)="copyKey()"
+            [disabled]="!licence.licenseKey">
+      <i class="bi me-1" [class.bi-check2]="keyCopied" [class.bi-clipboard]="!keyCopied"></i>{{ keyCopied ? ('copied' | t) : ('copyKey' | t) }}
+    </button>
     <button type="button" class="btn btn-sm btn-outline-secondary" (click)="downloadDat.emit(licence)">
       {{ 'downloadDat' | t }}
     </button>
