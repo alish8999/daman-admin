@@ -114,8 +114,9 @@ class TrialPresetServiceTest {
             for (com.daman.admin.catalog.FeatureCatalog.Entry e : com.daman.admin.catalog.FeatureCatalog.ENTRIES) {
                 boolean free = e.priceUsd() != null && e.priceUsd() == 0;
                 if (free || !f.containsKey(e.key())) continue;
-                // The one exception: a gym trial keeps its core feature (see TRIAL_CORE).
+                // The exceptions: a gym and a barber salon keep their core feature (see TRIAL_CORE).
                 if ("gym".equals(type) && "subscriptions".equals(e.key())) continue;
+                if ("barber".equals(type) && "commissions".equals(e.key())) continue;
                 assertThat(f.get(e.key()))
                         .as("%s trial must not include the paid %s", type, e.key())
                         .isFalse();
@@ -146,8 +147,9 @@ class TrialPresetServiceTest {
     void baseCoversEveryLicenceFlagExceptQuickPickCards() {
         // 37 flags in ClientConfigExportDto.FeaturesDto minus quickPickCards.
         // (35 → 36 on 2026-11-15 when mobilePos, the phone till, was added;
-        //  36 → 37 on 2026-12-02 for subscriptions, the gym's core feature.)
-        assertThat(TrialPresetService.BASE_FEATURES).hasSize(36);
+        //  36 → 37 on 2026-12-02 for subscriptions, the gym's core feature;
+        //  37 → 38 on 2026-12-09 for commissions, the barber salon's core feature.)
+        assertThat(TrialPresetService.BASE_FEATURES).hasSize(37);
         // Named explicitly so a new flag that never reaches a trial is a failing
         // test rather than a silent gap: a trial that cannot see a feature is how
         // a shop decides it does not want it.
@@ -195,5 +197,27 @@ class TrialPresetServiceTest {
                 .containsEntry("tableOrders", false)
                 .containsEntry("suppliers", true)
                 .containsEntry("clientLedger", true);
+    }
+
+    // ── Barber salon (صالون حلاقة), owner 2026-12-09 ────────────────────────
+
+    @Test
+    void barberTrialKeepsCommissionsButNoOtherPaidAddOn() {
+        assertThat(TrialPresetService.KNOWN_STORE_TYPES).contains("barber");
+        assertThat(presets.featuresFor("barber", false))
+                .containsEntry("commissions", true)
+                .containsEntry("subscriptions", false)
+                .containsEntry("userManagement", false)
+                .containsEntry("fractionalQuantity", false)
+                .containsEntry("suppliers", true)
+                .containsEntry("clientLedger", true);
+    }
+
+    @Test
+    void noOtherShopTypeGetsCommissions() {
+        for (String type : TrialPresetService.KNOWN_STORE_TYPES) {
+            if ("barber".equals(type)) continue;
+            assertThat(presets.featuresFor(type, true)).containsEntry("commissions", false);
+        }
     }
 }

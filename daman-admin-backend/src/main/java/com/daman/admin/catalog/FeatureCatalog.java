@@ -75,6 +75,7 @@ public final class FeatureCatalog {
             Entry.priced("userManagement", 20),
             Entry.priced("deviceRepair", 20),
             Entry.priced("subscriptions", 29),
+            Entry.priced("commissions", 20),
             Entry.priced("shareholders", 20),
             Entry.priced("accounting", 25),
             Entry.priced("shifts", 25),

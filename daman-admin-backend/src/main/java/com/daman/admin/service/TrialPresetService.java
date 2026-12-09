@@ -58,7 +58,7 @@ public class TrialPresetService {
 
     /**
      * Default-enabled flags in client-form.component.ts's {@code features} FormGroup
-     * (those defaulting to {@code [true]}); all others are false. 34 flags in total.
+     * (those defaulting to {@code [true]}); all others are false.
      */
     private static final List<String> ENABLED_BY_DEFAULT = List.of(
             "multiLanguage", "barcode", "reports", "suppliers", "multiCurrency",
@@ -70,7 +70,8 @@ public class TrialPresetService {
             "seedDemoData", "shifts", "multiCurrencyPricing", "productRecipes", "manufacturing",
             "userManagement", "quotation", "accounting", "currencyExchange", "kitchenPrinter",
             "scaleBarcodes", "posTerminals", "mobilePos", "simulatePosMode", "tableOrders", "cafeMode",
-            "consignment", "shareholders", "deviceRepair", "googleDriveBackup", "subscriptions");
+            "consignment", "shareholders", "deviceRepair", "googleDriveBackup", "subscriptions",
+            "commissions");
 
     public static final Map<String, Boolean> BASE_FEATURES = buildBase();
 
@@ -83,6 +84,8 @@ public class TrialPresetService {
             "electronics", List.of("deviceRepair"),
             "wholesale", List.of("consignment"),
             "gym", List.of("subscriptions"),
+            // Barber salon (صالون حلاقة): workers earn a percentage of the services they do.
+            "barber", List.of("commissions"),
             // Ceramic & sanitary ware: tiles are sold by the square metre (18.5 m²), so
             // fractional quantities are the core of it. Already on in the base; named
             // here so a later change to the base cannot silently take it away.
@@ -94,7 +97,9 @@ public class TrialPresetService {
      * Products, purchases and suppliers stay - a gym still sells supplements and drinks.
      */
     private static final Map<String, List<String>> BUILT_IN_OFF = Map.of(
-            "gym", List.of("fractionalQuantity", "itemLedger", "batchStocktake", "bulkPriceUpdate"));
+            "gym", List.of("fractionalQuantity", "itemLedger", "batchStocktake", "bulkPriceUpdate"),
+            // A barber salon sells services and a shelf of products, never by weight or in bulk.
+            "barber", List.of("fractionalQuantity", "batchStocktake", "bulkPriceUpdate"));
 
     /**
      * The one paid add-on a shop type cannot be tried without, kept ON in that type's trial even
@@ -103,7 +108,9 @@ public class TrialPresetService {
      * on 2026-11-17.
      */
     private static final Map<String, Set<String>> TRIAL_CORE = Map.of(
-            "gym", Set.of("subscriptions"));
+            "gym", Set.of("subscriptions"),
+            // Owner, 2026-12-09: a barber salon's trial includes workers & commissions.
+            "barber", Set.of("commissions"));
 
     /**
      * Every key here must exist in the admin frontend's {@code storeTypeValues} (the frontend list is a

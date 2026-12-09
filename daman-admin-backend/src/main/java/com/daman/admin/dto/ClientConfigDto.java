@@ -106,6 +106,8 @@ public class ClientConfigDto {
         private boolean deviceRepair;
         /** Subscriptions / memberships (gym first): plans, renewals, freezes, check-ins. */
         private boolean subscriptions;
+        /** Workers & commissions (barber salons first): a worker per sale line, payments, statements. */
+        private boolean commissions;
         /** Google Drive backup — daily backup also uploaded to the client's own Drive. */
         private boolean googleDriveBackup;
     }

@@ -411,6 +411,7 @@ public class ClientConfigService {
             if (patch.getFixedAssets()          != null) f.setFixedAssets(patch.getFixedAssets());
             if (patch.getDeviceRepair()         != null) f.setDeviceRepair(patch.getDeviceRepair());
             if (patch.getSubscriptions()        != null) f.setSubscriptions(patch.getSubscriptions());
+            if (patch.getCommissions()          != null) f.setCommissions(patch.getCommissions());
             if (patch.getGoogleDriveBackup()    != null) f.setGoogleDriveBackup(patch.getGoogleDriveBackup());
         }
         try {
@@ -459,6 +460,7 @@ public class ClientConfigService {
                 .fixedAssets(f.isFixedAssets())
                 .deviceRepair(f.isDeviceRepair())
                 .subscriptions(f.isSubscriptions())
+                .commissions(f.isCommissions())
                 .googleDriveBackup(f.isGoogleDriveBackup())
                 .build();
     }
@@ -502,6 +504,7 @@ public class ClientConfigService {
                 .fixedAssets(f.isFixedAssets())
                 .deviceRepair(f.isDeviceRepair())
                 .subscriptions(f.isSubscriptions())
+                .commissions(f.isCommissions())
                 .googleDriveBackup(f.isGoogleDriveBackup())
                 .build();
     }

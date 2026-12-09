@@ -145,6 +145,8 @@ public class ClientFeaturesJson {
     private boolean deviceRepair;
     /** Subscriptions / memberships (gym first): plans, renewals, freezes, check-ins. Default: off — paid add-on, the core feature of the gym store type. */
     private boolean subscriptions;
+    /** Workers & commissions (barber salons first): a worker per sale line, payments, statements. Default: off — paid add-on, the core feature of the barber store type. */
+    private boolean commissions;
     /** Google Drive backup — daily backup also uploaded to the client's own Drive. Default: off — opt-in per client ($10 add-on). */
     private boolean googleDriveBackup;
 

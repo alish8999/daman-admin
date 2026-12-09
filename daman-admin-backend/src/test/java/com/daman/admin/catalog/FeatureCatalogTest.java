@@ -38,6 +38,7 @@ class FeatureCatalogTest {
             Map.entry("userManagement", 20),
             Map.entry("deviceRepair", 20),
             Map.entry("subscriptions", 29),
+            Map.entry("commissions", 20),
             Map.entry("shareholders", 20),
             Map.entry("accounting", 25),
             Map.entry("shifts", 25),

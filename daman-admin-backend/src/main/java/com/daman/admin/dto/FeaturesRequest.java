@@ -71,6 +71,8 @@ public class FeaturesRequest {
     private Boolean deviceRepair;
     /** Subscriptions / memberships (gym first): plans, renewals, freezes, check-ins. */
     private Boolean subscriptions;
+    /** Workers & commissions (barber salons first): a worker per sale line, payments, statements. */
+    private Boolean commissions;
     /** Google Drive backup — daily backup also uploaded to the client's own Drive. */
     private Boolean googleDriveBackup;
 }
