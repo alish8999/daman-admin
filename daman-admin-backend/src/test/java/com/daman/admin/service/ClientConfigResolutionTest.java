@@ -145,4 +145,26 @@ class ClientConfigResolutionTest {
         assertThat(service.licenseEntitlementsFor(licence("c-1", "{broken")).features())
                 .isEqualTo(service.licenseEntitlementsFor("c-1").features());
     }
+
+    // Owner, 2026-12-09: a barber salon always gets Workers & commissions, free.
+    @Test
+    void aBarberSalonAlwaysGetsCommissions() {
+        client("c-barber", "{\"commissions\":false}").setStoreType("barber");
+        assertThat(service.licenseEntitlementsFor(licence("c-barber", null)).features())
+                .containsEntry("commissions", true);
+    }
+
+    @Test
+    void anotherShopTypeKeepsCommissionsAsStored() {
+        client("c-shop", "{\"commissions\":false}");
+        assertThat(service.licenseEntitlementsFor(licence("c-shop", null)).features())
+                .containsEntry("commissions", false);
+    }
+
+    @Test
+    void aLicenceOverrideCanStillSwitchItOffForABarber() {
+        client("c-barber2", null).setStoreType("barber");
+        assertThat(service.licenseEntitlementsFor(licence("c-barber2", "{\"commissions\":false}")).features())
+                .containsEntry("commissions", false);
+    }
 }

@@ -254,9 +254,17 @@ public class ClientConfigService {
      */
     private java.util.Map<String, Boolean> clientDefaultFeatures(ClientConfig c) {
         ClientConfigExportDto.FeaturesDto dto = exportFeatures(c.getFeaturesJson());
-        return objectMapper.convertValue(
-                dto, new tools.jackson.core.type.TypeReference<java.util.Map<String, Boolean>>() {});
+        java.util.Map<String, Boolean> map = new java.util.LinkedHashMap<>(objectMapper.convertValue(
+                dto, new tools.jackson.core.type.TypeReference<java.util.Map<String, Boolean>>() {}));
+        // Owner, 2026-12-09: a barber salon always has Workers & commissions, free, whatever the
+        // stored checkboxes say. A licence's own override can still switch it off on purpose.
+        if (BARBER.equals(c.getStoreType())) {
+            map.put("commissions", true);
+        }
+        return map;
     }
+
+    private static final String BARBER = "barber";
 
     /** Everything in a v2 payload except the feature map, which the caller has already decided. */
     private LicenseEntitlements entitlements(ClientConfig c, java.util.Map<String, Boolean> features) {
