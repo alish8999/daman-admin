@@ -81,6 +81,8 @@ public class TrialPresetService {
             "supermarket", List.of("scaleBarcodes"),
             "cafe", List.of("tableOrders", "cafeMode", "productRecipes"),
             "restaurant", List.of("tableOrders", "productRecipes", "kitchenPrinter"),
+            // Fast food (وجبات سريعة), owner 2026-12-10: same kitchen as a restaurant.
+            "fastfood", List.of("tableOrders", "productRecipes", "kitchenPrinter"),
             "electronics", List.of("deviceRepair"),
             "wholesale", List.of("consignment"),
             "gym", List.of("subscriptions"),
@@ -108,6 +110,11 @@ public class TrialPresetService {
      * on 2026-11-17.
      */
     private static final Map<String, Set<String>> TRIAL_CORE = Map.of(
+            // Owner, 2026-12-10: a restaurant, fast-food shop or cafe that answers "yes, I have
+            // tables" gets Tables in its trial. Without tables it stays off (see TABLE_TYPES).
+            "cafe", Set.of("tableOrders"),
+            "restaurant", Set.of("tableOrders"),
+            "fastfood", Set.of("tableOrders"),
             "gym", Set.of("subscriptions"),
             // Owner, 2026-12-09: a barber salon's trial includes workers & commissions.
             "barber", Set.of("commissions"));
@@ -118,6 +125,9 @@ public class TrialPresetService {
      * JVM-dependent order; harmless today as only {@code .contains()} is used, but if a future picker
      * endpoint serves this list, sort it first.
      */
+    /** Shop types whose first-run form asks "do you have tables?"; a yes turns Tables on. */
+    private static final Set<String> TABLE_TYPES = Set.of("cafe", "restaurant", "fastfood");
+
     public static final List<String> KNOWN_STORE_TYPES = List.copyOf(BUILT_IN.keySet());
 
     private final TrialSettingsService settings;
@@ -137,9 +147,8 @@ public class TrialPresetService {
                 out.put(flag, false);
             }
         }
-        if (!hasTables) {
-            out.put("tableOrders", false);
-        }
+        // The answer to "do you have tables?" decides Tables, whatever the preset or override says.
+        out.put("tableOrders", hasTables && TABLE_TYPES.contains(storeType == null ? "" : storeType));
         out.remove(QUICK_PICK_CARDS);
         // Last, so it covers the built-in presets AND an override: neither can sell.
         Set<String> core = TRIAL_CORE.getOrDefault(storeType == null ? "" : storeType, Set.of());
