@@ -250,7 +250,6 @@ export class ClientFormComponent implements OnInit {
         simulatePosMode:      [false],
         tableOrders:          [false],
         quickPickCards:       [false],
-        cafeMode:             [false],
         consignment:          [false],
         shareholders:         [false],
         fixedAssets:          [true],
@@ -319,7 +318,6 @@ export class ClientFormComponent implements OnInit {
             // ?? false to match the new-client default and the desktop own; an
             // explicit stored true is still honoured.
             quickPickCards:       client.features?.quickPickCards       ?? false,
-            cafeMode:             client.features?.cafeMode             ?? false,
             consignment:          client.features?.consignment          ?? false,
             shareholders:         client.features?.shareholders         ?? false,
             fixedAssets:          client.features?.fixedAssets          ?? true,

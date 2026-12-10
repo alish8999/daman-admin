@@ -121,8 +121,6 @@ export interface ClientFeatures {
   tableOrders?: boolean;
   /** Tappable category-card item picker. Default: false — most clients have far more SKUs than fit a card grid. */
   quickPickCards?: boolean;
-  /** Cafe presentation mode — tables page as landing + slim nav. Default: false — presentational, opt-in per client. */
-  cafeMode?: boolean;
   /** Consignment / commission sales (الكمسيون) for wholesale produce markets. Default: false — opt-in per client, $29 add-on. */
   consignment?: boolean;
   /**

@@ -65,7 +65,6 @@ export const FEATURE_CATALOG: FeatureCatalogEntry[] = [
   // ClientFeatures / the licence payload for backward compatibility, but the
   // desktop overlays it from app_settings['ui.quickSale'] and ignores whatever
   // the licence says — see QuickSaleSettingsService in daman-backend.
-  { key: 'cafeMode',        group: 'addons', icon: 'bi-shop',  labelKey: 'featCafeMode',        descKey: 'featCafeModeDesc' },
   { key: 'accounting',      group: 'addons', icon: 'bi-journal-bookmark', labelKey: 'featAccounting',      descKey: 'featAccountingDesc' },
   { key: 'currencyExchange', group: 'addons', icon: 'bi-arrow-left-right', labelKey: 'featCurrencyExchange', descKey: 'featCurrencyExchangeDesc' },
   { key: 'kitchenPrinter',  group: 'addons', icon: 'bi-printer', labelKey: 'featKitchenPrinter',   descKey: 'featKitchenPrinterDesc' },
