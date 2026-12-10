@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
@@ -26,10 +27,27 @@ class TrialPresetServiceTest {
     }
 
     @Test
-    void cafeWithTablesStillDoesNotGetTableOrders() {
-        // Table Orders is a $29 add-on. Owner, 2026-11-17: the paid modules must not be on
-        // by default in a trial. A trial shows the product; it does not give it away.
-        assertThat(presets.featuresFor("cafe", true)).containsEntry("tableOrders", false);
+    void cafeWithTablesGetsTableOrders() {
+        // Owner, 2026-12-10: a food shop that says it has tables gets Tables in its trial
+        // (an exception to the 2026-11-17 "no paid add-on in a trial" rule, like gym/barber).
+        assertThat(presets.featuresFor("cafe", true)).containsEntry("tableOrders", true);
+    }
+
+    @Test
+    void restaurantAndFastFoodWithTablesGetTableOrders() {
+        assertThat(TrialPresetService.KNOWN_STORE_TYPES).contains("fastfood");
+        assertThat(presets.featuresFor("restaurant", true)).containsEntry("tableOrders", true);
+        assertThat(presets.featuresFor("fastfood", true)).containsEntry("tableOrders", true);
+        assertThat(presets.featuresFor("fastfood", false)).containsEntry("tableOrders", false);
+        assertThat(presets.featuresFor("restaurant", false)).containsEntry("tableOrders", false);
+    }
+
+    @Test
+    void onlyFoodShopsGetTableOrders() {
+        for (String type : TrialPresetService.KNOWN_STORE_TYPES) {
+            if (Set.of("cafe", "restaurant", "fastfood").contains(type)) continue;
+            assertThat(presets.featuresFor(type, true)).containsEntry("tableOrders", false);
+        }
     }
 
     @Test
@@ -44,8 +62,7 @@ class TrialPresetServiceTest {
         // $10 and $25 respectively - both named by the owner.
         assertThat(presets.featuresFor("restaurant", true))
                 .containsEntry("kitchenPrinter", false)
-                .containsEntry("productRecipes", false)
-                .containsEntry("tableOrders", false);
+                .containsEntry("productRecipes", false);
     }
 
     @Test
@@ -117,6 +134,7 @@ class TrialPresetServiceTest {
                 // The exceptions: a gym and a barber salon keep their core feature (see TRIAL_CORE).
                 if ("gym".equals(type) && "subscriptions".equals(e.key())) continue;
                 if ("barber".equals(type) && "commissions".equals(e.key())) continue;
+                if (Set.of("cafe", "restaurant", "fastfood").contains(type) && "tableOrders".equals(e.key())) continue;
                 assertThat(f.get(e.key()))
                         .as("%s trial must not include the paid %s", type, e.key())
                         .isFalse();
