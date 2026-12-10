@@ -75,6 +75,8 @@ public final class FeatureCatalog {
             Entry.priced("userManagement", 20),
             Entry.priced("deviceRepair", 20),
             Entry.priced("subscriptions", 29),
+            // Free: included with the barber salon shop type (owner, 2026-12-09).
+            Entry.priced("commissions", 0),
             Entry.priced("shareholders", 20),
             Entry.priced("accounting", 25),
             Entry.priced("shifts", 25),

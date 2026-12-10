@@ -140,6 +140,8 @@ export interface ClientFeatures {
   /** Device Repair tickets — standalone repair/service ticket module ($20 add-on). */
   deviceRepair?: boolean;
   subscriptions?: boolean;
+  /** Workers & commissions (barber salons first). */
+  commissions?: boolean;
   googleDriveBackup?: boolean;
 }
 

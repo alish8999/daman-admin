@@ -249,6 +249,7 @@ export class ClientsComponent implements OnInit, OnDestroy {
     shareholders:      { label: 'Shareholders',   icon: '🤝' },
     deviceRepair:      { label: 'Device Repair',  icon: '🔧' },
     subscriptions:     { label: 'Subscriptions',  icon: '🏋️' },
+    commissions:       { label: 'Worker commissions', icon: '💈' },
     googleDriveBackup: { label: 'Google Drive Backup', icon: '☁️' },
   };
 
