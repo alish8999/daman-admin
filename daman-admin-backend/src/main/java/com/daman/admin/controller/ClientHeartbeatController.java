@@ -5,6 +5,7 @@ import com.daman.admin.entity.License;
 import com.daman.admin.repository.ClientConfigRepository;
 import com.daman.admin.repository.ClientHeartbeatRepository;
 import com.daman.admin.repository.LicenseRepository;
+import com.daman.admin.service.LicenseKeyService;
 import com.daman.admin.service.TrialPresetService;
 import lombok.Data;
 import lombok.RequiredArgsConstructor;
@@ -63,6 +64,7 @@ public class ClientHeartbeatController {
     private final ClientHeartbeatRepository heartbeatRepository;
     private final LicenseRepository licenseRepository;
     private final ClientConfigRepository clientConfigRepository;
+    private final LicenseKeyService licenseKeyService;
 
     /**
      * Last-seen for every client that has ever reported, for the portal's Clients list.
@@ -163,7 +165,7 @@ public class ClientHeartbeatController {
                         || body.getLicenseKey().equals(l.getPreviousLicenseKey()));
         if (!keyMatches) return;
 
-        syncStoreType(body);
+        syncStoreType(body, active);
 
         LocalDateTime now = LocalDateTime.now();
         if (heartbeatRepository.existsByClientCodeAndMachineIdAndReceivedAtAfter(
@@ -223,10 +225,18 @@ public class ClientHeartbeatController {
      * after the licence check above, so a malformed or forged report cannot put junk into a
      * client's config.
      */
-    private void syncStoreType(HeartbeatRequest body) {
+    private void syncStoreType(HeartbeatRequest body, List<License> active) {
         String reported = body.getStoreType() == null ? null
                 : body.getStoreType().trim().toLowerCase(Locale.ROOT);
         if (isBlank(reported) || !TrialPresetService.KNOWN_STORE_TYPES.contains(reported)) return;
+        // When the key itself carries a shop type, the portal chose it and signed it: the till's
+        // report is just its copy, possibly one key behind (it collects a re-minted key on its next
+        // renewal poll). Writing that back undid the owner's change on the client page (owner's
+        // report, 2026-12-12). Only a key with NO signed type, where the till falls back to its
+        // bundled client.config.json, still lets the report correct the portal.
+        boolean keySignsType = active.stream().anyMatch(l ->
+                licenseKeyService.signedStoreType(l.getLicenseKey()) != null);
+        if (keySignsType) return;
         clientConfigRepository.findByClientCode(body.getClientCode()).ifPresent(config -> {
             if (reported.equals(config.getStoreType())) return;
             log.info("Client {} reports shop type '{}' — updating stored '{}'",

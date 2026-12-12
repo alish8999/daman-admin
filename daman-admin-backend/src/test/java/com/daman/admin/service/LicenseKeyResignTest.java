@@ -115,4 +115,30 @@ class LicenseKeyResignTest {
         String resigned = service.resignWithFeatures(noFeatures, Map.of("accounting", true));
         assertThat(service.verifiedPayload(resigned).path("features").path("accounting").asBoolean()).isTrue();
     }
+
+    /** A shop-type change on the client page reaches the key, and only the type (and flags) move. */
+    @Test
+    void resignWithStoreTypeChangesTheTypeAndKeepsTheRestOfTheProfile() {
+        String original = fullKey(true);
+        String resigned = service.resignWithStoreType(original, "barber", Map.of("commissions", true));
+
+        JsonNode before = service.verifiedPayload(original);
+        JsonNode after = service.verifiedPayload(resigned);
+        assertThat(after).isNotNull();
+        assertThat(service.signedStoreType(resigned)).isEqualTo("barber");
+        assertThat(service.signedStoreType(original)).isEqualTo("grocery");
+        assertThat(after.path("profile").path("phone").asText()).isEqualTo("0999");
+        assertThat(after.path("profile").path("hasTables").asBoolean()).isTrue();
+        assertThat(after.path("features").path("commissions").asBoolean()).isTrue();
+        assertThat(after.path("trial").asBoolean()).isTrue();
+        for (String field : List.of("v", "machineId", "clientCode", "issuedAt", "expiresAt", "baseCurrency")) {
+            assertThat(after.path(field)).as(field).isEqualTo(before.path(field));
+        }
+    }
+
+    @Test
+    void resignWithStoreTypeRefusesAForgedKey() {
+        assertThat(service.resignWithStoreType("not.ours", "barber", null)).isNull();
+        assertThat(service.signedStoreType("not.ours")).isNull();
+    }
 }

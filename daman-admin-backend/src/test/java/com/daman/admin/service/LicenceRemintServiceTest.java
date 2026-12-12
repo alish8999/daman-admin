@@ -462,4 +462,56 @@ class LicenceRemintServiceTest {
                 .singleElement().satisfies(o -> assertThat(o.minted()).isTrue());
         verify(licenses, times(1)).save(drifting);
     }
+
+    // -- shop type change (owner's report 2026-12-12: barber licence kept showing Tables) --
+
+    private void keyWithType(License l, String type, String featuresJson) throws Exception {
+        String profile = type == null ? "" : ",\"profile\":{\"appName\":\"Shop\",\"storeType\":\"" + type + "\"}";
+        when(keys.verifiedPayload(l.getLicenseKey()))
+                .thenReturn(mapper.readTree("{\"features\":" + featuresJson + profile + "}"));
+    }
+
+    private void clientTypeIs(License l, String type, Map<String, Boolean> resolved) {
+        when(configs.licenseEntitlementsFor(l)).thenReturn(new ClientConfigService.LicenseEntitlements(
+                "SYP", resolved, null, null, null, null,
+                new LicenseProfile("Shop", null, null, type, null)));
+    }
+
+    @Test
+    void aChangedShopTypeIsSignedIntoTheKeyAddingItsFlagsAndRemovingNone() throws Exception {
+        License l = licence(20, "c-1", "ACTIVE", null);
+        keyWithType(l, "restaurant", "{\"tableOrders\":true,\"commissions\":false}");
+        clientTypeIs(l, "barber", Map.of("tableOrders", false, "commissions", true));
+        Map<String, Boolean> expected = Map.of("tableOrders", true, "commissions", true);
+        when(keys.resignWithStoreType("key-20", "barber", expected)).thenReturn("new-key-20");
+        clientHas("c-1", l);
+
+        assertThat(service.remintStoreTypeForClient("c-1", TODAY))
+                .singleElement().satisfies(o -> assertThat(o.minted()).isTrue());
+        assertThat(l.getLicenseKey()).isEqualTo("new-key-20");
+        assertThat(l.getPreviousLicenseKey()).isEqualTo("key-20");
+        verify(events, times(1)).publishEvent(any(Object.class));
+    }
+
+    @Test
+    void aKeyAlreadyCarryingTheTypeIsLeftAlone() throws Exception {
+        License l = licence(21, "c-1", "ACTIVE", null);
+        keyWithType(l, "barber", "{}");
+        clientTypeIs(l, "barber", Map.of());
+        clientHas("c-1", l);
+
+        assertThat(service.remintStoreTypeForClient("c-1", TODAY))
+                .singleElement().satisfies(o -> assertThat(o.skippedReason()).isEqualTo("unchanged"));
+        verify(licenses, never()).save(any());
+    }
+
+    @Test
+    void anExpiredLicenceIsNotGivenTheNewType() {
+        License l = licence(22, "c-1", "ACTIVE", TODAY.minusDays(1));
+        clientHas("c-1", l);
+
+        assertThat(service.remintStoreTypeForClient("c-1", TODAY))
+                .singleElement().satisfies(o -> assertThat(o.skippedReason()).isEqualTo("expired"));
+        verify(keys, never()).resignWithStoreType(any(), any(), any());
+    }
 }

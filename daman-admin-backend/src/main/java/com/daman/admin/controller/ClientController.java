@@ -78,7 +78,20 @@ public class ClientController {
     @PutMapping("/{clientCode}")
     public ClientConfigDto update(@PathVariable String clientCode,
                                   @Valid @RequestBody ClientConfigRequest request) {
-        return service.update(clientCode, request);
+        ClientConfigDto current = service.findByClientCode(clientCode);
+        String typeBefore = current == null ? null : current.getStoreType();
+        ClientConfigDto saved = service.update(clientCode, request);
+        // The one profile field the app reads from the signed key: a changed shop type has to
+        // reach the shop's licence, or the till keeps its old layout (owner, 2026-12-12).
+        if (saved != null && !java.util.Objects.equals(typeBefore, saved.getStoreType())) {
+            try {
+                remintService.remintStoreTypeForClient(clientCode);
+            } catch (RuntimeException e) {
+                org.slf4j.LoggerFactory.getLogger(ClientController.class)
+                        .error("Shop type saved for {} but re-minting its licence keys failed", clientCode, e);
+            }
+        }
+        return saved;
     }
 
     /**

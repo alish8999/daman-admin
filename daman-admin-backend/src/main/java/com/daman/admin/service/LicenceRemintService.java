@@ -238,6 +238,82 @@ public class LicenceRemintService {
     }
 
     /**
+     * Puts the client's current shop type into every live licence key that still carries another.
+     *
+     * <p>Called after a profile save that changed the type. The app takes its type (and with it
+     * the whole layout: Tables, Workers, services…) from the signed key, so without this the
+     * change never reached the shop; and the shop's next report then wrote its old type back over
+     * the owner's choice (owner's report, 2026-12-12).
+     *
+     * <p>Flags the new type brings (a barber salon's commissions) are added at the same time.
+     * Nothing is ever switched OFF here: removing a flag stays the owner's reconcile.
+     * Expiry, machine and {@code trial} are untouched, like every re-mint.
+     */
+    @Transactional
+    public List<RemintOutcome> remintStoreTypeForClient(String clientCode) {
+        return remintStoreTypeForClient(clientCode, LocalDate.now());
+    }
+
+    @Transactional
+    public List<RemintOutcome> remintStoreTypeForClient(String clientCode, LocalDate today) {
+        List<RemintOutcome> outcomes = new ArrayList<>();
+        for (License l : licenseRepository.findByClientCodeOrderByActivatedAtDesc(clientCode)) {
+            outcomes.add(remintStoreType(l, today));
+        }
+        return outcomes;
+    }
+
+    private RemintOutcome remintStoreType(License licence, LocalDate today) {
+        if (!LicenceLiveness.isLive(licence, today)) {
+            String reason = "ACTIVE".equalsIgnoreCase(
+                    licence.getStatus() == null ? "" : licence.getStatus().trim())
+                    ? "expired" : "revoked";
+            return RemintOutcome.skipped(licence, reason);
+        }
+        ClientConfigService.LicenseEntitlements ent;
+        try {
+            ent = clientConfigService.licenseEntitlementsFor(licence);
+        } catch (IllegalArgumentException e) {
+            return RemintOutcome.skipped(licence, "no client");
+        }
+        JsonNode payload = licenseKeyService.verifiedPayload(licence.getLicenseKey());
+        if (payload == null) return RemintOutcome.skipped(licence, "unverifiable key");
+        if (licenseKeyService.payloadVersion(licence.getLicenseKey()) < 2) {
+            return RemintOutcome.skipped(licence, "v1 key - re-issue first");
+        }
+
+        String wanted = ent.profile() == null ? null : ent.profile().storeType();
+        String inKeyType = payload.path("profile").path("storeType").asText("");
+        if ((wanted == null ? "" : wanted.trim()).equalsIgnoreCase(inKeyType.trim())) {
+            return RemintOutcome.skipped(licence, "unchanged");
+        }
+
+        JsonNode featuresNode = payload.get("features");
+        Map<String, Boolean> inKey = (featuresNode != null && featuresNode.isObject())
+                ? LicenceDriftScanner.booleansOf(featuresNode)
+                : Map.of();
+        Map<String, Boolean> toWrite = featuresToWrite(inKey, ent.features(), java.util.Set.of());
+
+        String oldKey = licence.getLicenseKey();
+        String newKey = licenseKeyService.resignWithStoreType(oldKey, wanted, toWrite);
+        if (newKey == null) return RemintOutcome.skipped(licence, "resign failed");
+
+        String storedPrevious = licence.getPreviousLicenseKey();
+        boolean previousIsV1Rollback = storedPrevious != null && !storedPrevious.isBlank()
+                && licenseKeyService.payloadVersion(storedPrevious) < 2;
+        if (!previousIsV1Rollback) {
+            licence.setPreviousLicenseKey(oldKey);
+        }
+        licence.setLicenseKey(newKey);
+        licenseRepository.save(licence);
+        events.publishEvent(new LicenceRemintedEvent(
+                licence.getId(), licence.getClientCode(), licence.getMachineId(), newKey));
+        log.info("Re-minted licence {} for {} with shop type '{}' (was '{}')",
+                licence.getId(), licence.getClientCode(), wanted, inKeyType);
+        return RemintOutcome.minted(licence);
+    }
+
+    /**
      * The feature map to write into the new key: the stored key's own flags, with the resolved
      * set applied EXCEPT where that would switch a flag off which this operation is not allowed
      * to remove.

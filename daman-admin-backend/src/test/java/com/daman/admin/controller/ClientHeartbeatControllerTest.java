@@ -6,6 +6,7 @@ import com.daman.admin.entity.ClientConfig;
 import com.daman.admin.repository.ClientConfigRepository;
 import com.daman.admin.repository.ClientHeartbeatRepository;
 import com.daman.admin.repository.LicenseRepository;
+import com.daman.admin.service.LicenseKeyService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -44,6 +45,7 @@ class ClientHeartbeatControllerTest {
     @Mock private ClientHeartbeatRepository heartbeatRepository;
     @Mock private LicenseRepository licenseRepository;
     @Mock private ClientConfigRepository clientConfigRepository;
+    @Mock private LicenseKeyService licenseKeyService;
     @InjectMocks private ClientHeartbeatController controller;
 
     private License active;
@@ -359,6 +361,19 @@ class ClientHeartbeatControllerTest {
         controller.receive(forged);
 
         verify(clientConfigRepository, never()).findByClientCode(anyString());
+        verify(clientConfigRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("a key that signs a shop type wins: a till one key behind cannot undo the owner's change")
+    void signedShopTypeIsNotOverwrittenByReport() {
+        licenceLookupReturns(List.of(active));
+        when(licenseKeyService.signedStoreType(KEY)).thenReturn("barber");
+
+        ClientHeartbeatController.HeartbeatRequest r = request(KEY);
+        r.setStoreType("restaurant");
+        controller.receive(r);
+
         verify(clientConfigRepository, never()).save(any());
     }
 }
