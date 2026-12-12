@@ -135,9 +135,9 @@ class TrialRegistrationServiceTest {
                 mock(com.daman.admin.repository.TrialRegistrationRepository.class))
                 .licenseEntitlementsFor("c-1").features();
 
-        // cafeMode is free and part of a cafe trial; Table Orders is on because this cafe said
-        // it has tables (owner, 2026-12-10), and it must survive the later mint too.
-        assertThat(later).containsEntry("cafeMode", true).containsEntry("tableOrders", true);
+        // Table Orders is on because this cafe said it has tables (owner, 2026-12-10), and it
+        // must survive the later mint too.
+        assertThat(later).containsEntry("tableOrders", true);
         // The preset map may omit flags that are false; every flag it does name must survive unchanged.
         assertThat(later).containsAllEntriesOf(minted.getValue());
     }

@@ -28,7 +28,6 @@ class FeatureCatalogTest {
     private static final Map<String, Integer> EXPECTED_PRICES = Map.ofEntries(
             Map.entry("invoiceSettings", 0),
             Map.entry("autoBackup", 0),
-            Map.entry("cafeMode", 0),
             Map.entry("fixedAssets", 0),
             Map.entry("simulatePosMode", 0),
             Map.entry("currencyExchange", 10),

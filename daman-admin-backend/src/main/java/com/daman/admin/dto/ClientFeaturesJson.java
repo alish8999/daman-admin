@@ -1,6 +1,7 @@
 package com.daman.admin.dto;
 
 import com.fasterxml.jackson.annotation.JsonCreator;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -10,6 +11,9 @@ import lombok.NoArgsConstructor;
  */
 @Data
 @NoArgsConstructor
+// Stored rows outlive the flags they were written with (cafeMode, retired 2026-12-12). A row that
+// fails to parse is read as "everything off", so an old key must never be a reason to fail.
+@JsonIgnoreProperties(ignoreUnknown = true)
 public class ClientFeaturesJson {
     private boolean multiLanguage;
     private boolean barcode;
@@ -117,8 +121,6 @@ public class ClientFeaturesJson {
     private boolean tableOrders;
     /** Tappable category-card item picker. Default: off — most clients have far more SKUs than fit a card grid. */
     private boolean quickPickCards;
-    /** Cafe presentation mode — tables page as landing + slim nav. Default: off — presentational, opt-in per client. */
-    private boolean cafeMode;
     /**
      * Consignment / commission sales (الكمسيون) for wholesale produce markets —
      * lot intake, FIFO sale allocation against open lots, and supplier

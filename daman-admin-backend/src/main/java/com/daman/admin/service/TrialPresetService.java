@@ -42,8 +42,8 @@ public class TrialPresetService {
      * the thing being sold and makes the first invoice after the trial read as a takeaway.
      *
      * <p>Read from {@link FeatureCatalog} rather than listed here, so an add-on priced there
-     * leaves trials the same day it is priced. A {@code 0} price is free and included (cafeMode,
-     * invoiceSettings, autoBackup, fixedAssets, simulatePosMode) and is NOT excluded; a flag the
+     * leaves trials the same day it is priced. A {@code 0} price is free and included
+     * (invoiceSettings, autoBackup, fixedAssets, simulatePosMode) and is NOT excluded; a flag the
      * catalog does not mention at all is an unpriced visibility switch (reports, scaleBarcodes,
      * itemLedger ...) and is not excluded either. {@code newBranch} is in the catalog but is not
      * a feature flag, so it never matches a key here.
@@ -69,7 +69,7 @@ public class TrialPresetService {
     private static final List<String> DISABLED_BY_DEFAULT = List.of(
             "seedDemoData", "shifts", "multiCurrencyPricing", "productRecipes", "manufacturing",
             "userManagement", "quotation", "accounting", "currencyExchange", "kitchenPrinter",
-            "scaleBarcodes", "posTerminals", "mobilePos", "simulatePosMode", "tableOrders", "cafeMode",
+            "scaleBarcodes", "posTerminals", "mobilePos", "simulatePosMode", "tableOrders",
             "consignment", "shareholders", "deviceRepair", "googleDriveBackup", "subscriptions",
             "commissions");
 
@@ -79,7 +79,7 @@ public class TrialPresetService {
     private static final Map<String, List<String>> BUILT_IN = Map.of(
             "general", List.of(),
             "supermarket", List.of("scaleBarcodes"),
-            "cafe", List.of("tableOrders", "cafeMode", "productRecipes"),
+            "cafe", List.of("tableOrders", "productRecipes"),
             "restaurant", List.of("tableOrders", "productRecipes", "kitchenPrinter"),
             // Fast food (وجبات سريعة), owner 2026-12-10: same kitchen as a restaurant.
             "fastfood", List.of("tableOrders", "productRecipes", "kitchenPrinter"),

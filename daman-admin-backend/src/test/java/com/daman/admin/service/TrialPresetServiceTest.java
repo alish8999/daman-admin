@@ -54,7 +54,7 @@ class TrialPresetServiceTest {
     void cafeWithoutTablesDoesNotGetTableOrders() {
         Map<String, Boolean> f = presets.featuresFor("cafe", false);
         assertThat(f).containsEntry("tableOrders", false);
-        assertThat(f).containsEntry("cafeMode", true);
+        assertThat(f).doesNotContainKey("cafeMode");
     }
 
     @Test
@@ -86,24 +86,24 @@ class TrialPresetServiceTest {
     @Test
     void malformedPresetOverrideFallsBackToBuiltIn() {
         given("{not json");
-        assertThat(presets.featuresFor("cafe", true)).containsEntry("cafeMode", true);
+        assertThat(presets.featuresFor("supermarket", true)).containsEntry("scaleBarcodes", true);
     }
 
     @Test
     void emptyPresetOverrideFallsBackToBuiltIn() {
         given("{}");
-        assertThat(presets.featuresFor("cafe", true)).containsEntry("cafeMode", true);
+        assertThat(presets.featuresFor("supermarket", true)).containsEntry("scaleBarcodes", true);
     }
 
     @Test
     void validOverrideIsLayeredOnBase() {
         // A FREE flag: an override still shapes a trial, it just cannot sell.
-        given("{\"general\":{\"cafeMode\":true}}");
+        given("{\"general\":{\"simulatePosMode\":true}}");
         assertThat(presets.featuresFor("general", false))
-                .containsEntry("cafeMode", true)
+                .containsEntry("simulatePosMode", true)
                 .containsEntry("reports", true);
         // a type the override does not mention keeps its built-in preset
-        assertThat(presets.featuresFor("cafe", true)).containsEntry("cafeMode", true);
+        assertThat(presets.featuresFor("supermarket", true)).containsEntry("scaleBarcodes", true);
     }
 
     @Test
@@ -155,9 +155,9 @@ class TrialPresetServiceTest {
 
     @Test
     void theFreeFeaturesAShopTypeImpliesAreStillGranted() {
-        // The presets still exist and still do their job - cafeMode is free ($0 in the
-        // catalog) and scale barcodes are an unpriced visibility switch.
-        assertThat(presets.featuresFor("cafe", true)).containsEntry("cafeMode", true);
+        // The presets still exist and still do their job - Table Orders comes with a cafe that
+        // has tables, and scale barcodes are an unpriced visibility switch.
+        assertThat(presets.featuresFor("cafe", true)).containsEntry("tableOrders", true);
         assertThat(presets.featuresFor("supermarket", false)).containsEntry("scaleBarcodes", true);
     }
 
@@ -166,8 +166,9 @@ class TrialPresetServiceTest {
         // 37 flags in ClientConfigExportDto.FeaturesDto minus quickPickCards.
         // (35 → 36 on 2026-11-15 when mobilePos, the phone till, was added;
         //  36 → 37 on 2026-12-02 for subscriptions, the gym's core feature;
-        //  37 → 38 on 2026-12-09 for commissions, the barber salon's core feature.)
-        assertThat(TrialPresetService.BASE_FEATURES).hasSize(37);
+        //  37 → 38 on 2026-12-09 for commissions, the barber salon's core feature;
+        //  38 → 37 on 2026-12-12 when cafeMode was retired.)
+        assertThat(TrialPresetService.BASE_FEATURES).hasSize(36);
         // Named explicitly so a new flag that never reaches a trial is a failing
         // test rather than a silent gap: a trial that cannot see a feature is how
         // a shop decides it does not want it.

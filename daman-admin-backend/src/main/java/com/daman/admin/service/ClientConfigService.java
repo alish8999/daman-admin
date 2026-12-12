@@ -413,7 +413,6 @@ public class ClientConfigService {
             if (patch.getSimulatePosMode()       != null) f.setSimulatePosMode(patch.getSimulatePosMode());
             if (patch.getTableOrders()          != null) f.setTableOrders(patch.getTableOrders());
             if (patch.getQuickPickCards()        != null) f.setQuickPickCards(patch.getQuickPickCards());
-            if (patch.getCafeMode()             != null) f.setCafeMode(patch.getCafeMode());
             if (patch.getConsignment()          != null) f.setConsignment(patch.getConsignment());
             if (patch.getShareholders()         != null) f.setShareholders(patch.getShareholders());
             if (patch.getFixedAssets()          != null) f.setFixedAssets(patch.getFixedAssets());
@@ -462,7 +461,6 @@ public class ClientConfigService {
                 .simulatePosMode(f.isSimulatePosMode())
                 .tableOrders(f.isTableOrders())
                 .quickPickCards(f.isQuickPickCards())
-                .cafeMode(f.isCafeMode())
                 .consignment(f.isConsignment())
                 .shareholders(f.isShareholders())
                 .fixedAssets(f.isFixedAssets())
@@ -506,7 +504,6 @@ public class ClientConfigService {
                 .simulatePosMode(f.isSimulatePosMode())
                 .tableOrders(f.isTableOrders())
                 .quickPickCards(f.isQuickPickCards())
-                .cafeMode(f.isCafeMode())
                 .consignment(f.isConsignment())
                 .shareholders(f.isShareholders())
                 .fixedAssets(f.isFixedAssets())

@@ -64,7 +64,6 @@ public final class FeatureCatalog {
             // from the same source everything else comes from.
             Entry.priced("invoiceSettings", 0),
             Entry.priced("autoBackup", 0),
-            Entry.priced("cafeMode", 0),
             Entry.priced("fixedAssets", 0),
             Entry.priced("simulatePosMode", 0),
 
