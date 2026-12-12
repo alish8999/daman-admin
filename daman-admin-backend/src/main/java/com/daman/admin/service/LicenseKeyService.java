@@ -224,6 +224,59 @@ public class LicenseKeyService {
     }
 
     /**
+     * Re-signs an existing licence with a new shop type and, optionally, a new feature set,
+     * changing nothing else (expiry, machine, branding, {@code trial} all stay as they were).
+     *
+     * <p>This is how a shop-type change made on the client page reaches the shop: the app reads
+     * its type from the signed {@code profile.storeType}, so saving the type in the portal alone
+     * changed nothing at the till (owner's report, 2026-12-12: a licence switched to barber kept
+     * showing Tables). Same safety rule as {@link #resignWithFeatures}: a key that does not verify
+     * is never re-signed. Never throws; returns {@code null} on failure.
+     */
+    public String resignWithStoreType(String existingKey, String storeType,
+                                      java.util.Map<String, Boolean> features) {
+        try {
+            JsonNode verified = verifiedPayload(existingKey);
+            if (verified == null || !verified.isObject()) return null;
+
+            ObjectNode payload = (ObjectNode) verified.deepCopy();
+            JsonNode existingProfile = payload.get("profile");
+            ObjectNode p = existingProfile != null && existingProfile.isObject()
+                    ? (ObjectNode) existingProfile : mapper.createObjectNode();
+            if (storeType != null && !storeType.isBlank()) {
+                p.put("storeType", storeType.trim());
+            } else {
+                p.remove("storeType");
+            }
+            if (p.isEmpty()) payload.remove("profile"); else payload.set("profile", p);
+            if (features != null) {
+                ObjectNode f = mapper.createObjectNode();
+                features.forEach(f::put);
+                payload.set("features", f);
+            }
+
+            byte[] payloadBytes = mapper.writeValueAsBytes(payload);
+            Signature sig = Signature.getInstance("SHA256withRSA");
+            sig.initSign(privateKey);
+            sig.update(payloadBytes);
+
+            return Base64.getEncoder().encodeToString(payloadBytes) + "."
+                 + Base64.getEncoder().encodeToString(sig.sign());
+        } catch (Exception e) {
+            log.error("Could not re-sign licence with a new shop type", e);
+            return null;
+        }
+    }
+
+    /** The shop type signed into a key's {@code profile}, or {@code null}. Never throws. */
+    public String signedStoreType(String licenseKey) {
+        JsonNode payload = verifiedPayload(licenseKey);
+        if (payload == null) return null;
+        String t = payload.path("profile").path("storeType").asText("");
+        return t.isBlank() ? null : t.trim();
+    }
+
+    /**
      * Verifies a licence key's RSA signature and returns its payload, or {@code null} if the
      * signature does not check out, the key is malformed, or the payload is not JSON.
      *

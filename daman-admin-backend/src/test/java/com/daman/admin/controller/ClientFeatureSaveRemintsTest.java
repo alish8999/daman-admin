@@ -100,6 +100,33 @@ class ClientFeatureSaveRemintsTest {
 
         verify(remint, never()).remintForClient(anyString(), any());
     }
+    /** The one exception: a changed shop type has to reach the key (owner's report, 2026-12-12). */
+    @Test
+    void aChangedShopTypeIsSignedIntoTheLicences() {
+        ClientConfigDto before = ClientConfigDto.builder().storeType("restaurant").build();
+        ClientConfigDto after = ClientConfigDto.builder().storeType("barber").build();
+        when(service.findByClientCode("c-1")).thenReturn(before);
+        when(service.update(org.mockito.ArgumentMatchers.eq("c-1"), any())).thenReturn(after);
+
+        ClientConfigRequest request = new ClientConfigRequest();
+        request.setStoreType("barber");
+        controller.update("c-1", request);
+
+        verify(remint).remintStoreTypeForClient("c-1");
+        verify(remint, never()).remintForClient(anyString(), any());
+    }
+
+    @Test
+    void anUnchangedShopTypeMintsNothing() {
+        ClientConfigDto same = ClientConfigDto.builder().storeType("barber").build();
+        when(service.findByClientCode("c-1")).thenReturn(same);
+        when(service.update(org.mockito.ArgumentMatchers.eq("c-1"), any())).thenReturn(same);
+
+        controller.update("c-1", new ClientConfigRequest());
+
+        verify(remint, never()).remintStoreTypeForClient(anyString());
+    }
+
     @Test
     void theDedicatedFeaturesEndpointSavesAndRemints() {
         when(remint.remintForClient(anyString(), any())).thenReturn(List.of(
